@@ -25,7 +25,7 @@ issues=[];n=collections.Counter()
 for fn,txt in files.items():
     for ln,line in enumerate(txt.splitlines(),1):
         # file refs with optional section
-        for m in re.finditer(r'(?<!\d)(\d{2})_([A-Z_]*[A-Z])(?:_v(\d+|N\+1|N))?(?:\.md)?`?(?: ((?:\d+(?:\.\d+)?)(?:[~·]\d+(?:\.\d+)?)*)절)?',line):
+        for m in re.finditer(r'(\d{2})_([A-Z_]*[A-Z])(?:_v(\d+|N\+1|N))?(?:\.md)?`?(?: ((?:\d+(?:\.\d+)?)(?:[~·]\d+(?:\.\d+)?)*)절)?',line):
             num,name,ver,sec=m.groups(); n['file']+=1
             if num not in bynum: issues.append((fn,ln,'파일 없음',m.group(0)));continue
             real=bynum[num]
