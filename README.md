@@ -17,7 +17,7 @@
 - `knowledge/`: 옛 프로젝트에서 옮긴 지식. 처음 읽는 순서는 `HANDOFF.md`에 있다.
   - `company-docs/` 기준 문서 00~14(10·11은 v8이 최신), `drafts/` 결정 기록 v9 초안(정본 미반영)
   - `reports/` 보고서와 역할 조사, `reviews/` 위험 한도 검토, `memory/` 프로젝트 기억 내보내기
-  - `tools/xref/` 상호참조 대조 스크립트, `repo-drafts/` 옛 회사 저장소 README 초안
+  - `repo-drafts/` 옛 회사 저장소 README 초안
   - 문서 안의 `reports/...` 경로는 `knowledge/reports/...`를 뜻한다.
 
 ## 설계값 주의
