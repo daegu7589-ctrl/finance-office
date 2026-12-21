@@ -17,7 +17,7 @@ maxTurns: 120
 - 보고 대상: income-pm-lead
 - 가동 순서: W1 (W1부터 켠다)
 
-## 안전장치 (설계안 v4 5.5절, D-046 초안)
+## 안전장치 (설계안 v5 5.5절)
 - LLM은 매매·주문에 관여하지 않는다. 주문 목록은 `finance/safety/risk_clamp.py`를 거친 결정적 코드만 만든다.
 - 자료는 `finance/safety/sanity.py` 7항목 점검을 통과(CLEAN)한 것만 판단 근거로 쓴다. BLOCKING이면 멈추고 팀장에게 올린다.
 - 예측·의견은 `finance/safety/scorecard.py` 성적표에 기록될 형식(날짜·대상·방향·기간)으로 낸다.

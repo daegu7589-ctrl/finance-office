@@ -156,5 +156,62 @@ class TestBudget(unittest.TestCase):
         self.assertTrue(ok)
 
 
+class TestClampV5(unittest.TestCase):
+    meta = {"SPY": {"role": "core"}, "QQQ": {"role": "core"}, "AAPL": {"role": "satellite"}, "S2": {"role": "satellite"}}
+    lt = {"SPY": {"AAPL": 0.07, "MSFT": 0.06}, "QQQ": {"AAPL": 0.09, "MSFT": 0.08}}
+
+    def test_core_item_default_30(self):
+        r = risk_clamp.apply({"SPY": 0.5, "QQQ": 0.1}, self.meta, risk_clamp.Limits())
+        self.assertAlmostEqual(r["weights"]["SPY"], 0.30)
+        self.assertAlmostEqual(r["weights"]["CASH"], 0.20)
+
+    def test_lookthrough_cuts_satellite_first(self):
+        w = {"SPY": 0.3, "QQQ": 0.3, "AAPL": 0.1}
+        r = risk_clamp.apply(w, self.meta, risk_clamp.Limits(), lookthrough=self.lt)
+        ex = risk_clamp.exposures(r["weights"], self.lt, "CASH")
+        self.assertLessEqual(sum(ex["AAPL"].values()), 0.10 + 1e-9)
+        self.assertAlmostEqual(r["weights"]["SPY"], 0.3)   # 코어는 그대로
+        self.assertAlmostEqual(r["weights"]["AAPL"], 0.052)  # 0.1 - (0.148-0.10)
+        self.assertAlmostEqual(sum(r["weights"].values()), 0.7)
+
+    def test_lookthrough_cuts_core_when_no_satellite(self):
+        lt = {"SPY": {"AAPL": 0.25}, "QQQ": {"AAPL": 0.25}}
+        r = risk_clamp.apply({"SPY": 0.3, "QQQ": 0.3}, self.meta, risk_clamp.Limits(), lookthrough=lt)
+        ex = risk_clamp.exposures(r["weights"], lt, "CASH")
+        self.assertAlmostEqual(sum(ex["AAPL"].values()), 0.10)
+        self.assertTrue(all(e["limit"] != "stop_drawdown" for e in r["events"]))
+
+    def test_governor_down_fast_up_slow(self):
+        L = risk_clamp.Limits(max_volatility=0.15, halve_drawdown=0.16, stop_drawdown=0.25)
+        g = risk_clamp.governor(None, L, vol=0.30)
+        self.assertAlmostEqual(g["book"], 0.5)                    # 바로 내림
+        g = risk_clamp.governor(g, L, vol=0.12)
+        self.assertAlmostEqual(g["book"], 0.75)                   # 한 단계만 올림
+        g = risk_clamp.governor(g, L, vol=0.12, drawdown=0.17)
+        self.assertEqual((g["book"], g["satellite"]), (0.75, 0.5))  # 절반 축소선 아래에선 안 올림
+        g = risk_clamp.governor(g, L, vol=0.12, drawdown=0.10)
+        self.assertEqual((g["book"], g["satellite"]), (1.0, 0.75))
+
+    def test_governor_after_stop_restarts_from_zero(self):
+        L = risk_clamp.Limits(max_volatility=0.08, halve_drawdown=0.08, stop_drawdown=0.12)
+        g = risk_clamp.governor(None, L, halted=True)
+        self.assertEqual(g, {"book": 0.0, "satellite": 0.0})
+        g = risk_clamp.governor(g, L, vol=0.05)
+        self.assertEqual(g, {"book": 0.25, "satellite": 0.25})
+
+    def test_apply_with_governor_shrinks_only(self):
+        w0 = {"SPY": 0.3, "QQQ": 0.3, "S2": 0.1}
+        r = risk_clamp.apply(w0, self.meta, risk_clamp.Limits(), gov={"book": 0.5, "satellite": 0.5})
+        for k, v in w0.items():
+            self.assertLessEqual(r["weights"][k], v)
+        self.assertAlmostEqual(r["weights"]["S2"], 0.025)
+        self.assertAlmostEqual(sum(r["weights"].values()), 0.7)
+
+    def test_stop_still_all_cash(self):
+        L = risk_clamp.Limits(halve_drawdown=0.08, stop_drawdown=0.12)
+        r = risk_clamp.apply({"SPY": 0.3, "S2": 0.1}, self.meta, L, drawdown=0.13)
+        self.assertTrue(r["halted"]); self.assertEqual(list(r["weights"]), ["CASH"])
+
+
 if __name__ == "__main__":
     unittest.main()
