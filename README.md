@@ -11,6 +11,7 @@
   - `risk_clamp.py` 결정적 위험 한도 클램프(줄이기만 한다. 정지선은 전량 현금, 재진입은 governor가 단계로 올린다), `ledger.py` 해시 사슬 장부와 정지 스위치
   - `scorecard.py` 예측 성적표(Brier, 순위 IC, 적중률·슬러깅)
   - `budget.py` 월 비용 상한 100만원, 80% 경보
+- `tools/xref/`: 기준 문서의 파일·번호·절 상호참조 대조 스크립트. 사용법은 `tools/xref/README.md`
 - `office-draft/agents/`: 명부 104명에서 `tools/gen_agents.py`로 만든 에이전트 정의 초안. 엔진을 옮긴 뒤 `.claude/agents/`로 들어간다.
 - `docs/`: 설계안 v4·v5와 명부 v2. 최신은 v5다.
 - `knowledge/`: 옛 프로젝트에서 옮긴 지식. 처음 읽는 순서는 `HANDOFF.md`에 있다.
