@@ -11,8 +11,9 @@ def expand(spec):
             else: out+=[str(i) for i in range(int(a),int(b.split('.')[0])+1)]
         else: out.append(part)
     return out
-EXT='외부'  # 날짜로 시작하는 보고서 파일. 문서 묶음 밖이라 절을 대조할 수 없다
-anchor=re.compile(r'(?P<ext>(?<!\d)\d{8}_[^\s`|,;()「」]+)|`(\d{2})`|(?<!\d)(\d{2})_[A-Z_]+|정본|프로젝트 지침|지침')
+# 문서 묶음 밖의 문서: 날짜로 시작하는 보고서 파일과 「설계안 v5」 같은 이름. 절을 대조할 수 없어 건수만 센다
+EXT='외부'
+anchor=re.compile(r'(?P<ext>(?<!\d)\d{8}_[^\s`|,;()「」]+|(?:설계안|설계서|검토서|보고서|재점검)(?: v\d+)?)|`(\d{2})`|(?<!\d)(\d{2})_[A-Z_]+|정본|프로젝트 지침|지침')
 # 앵커와 절 번호가 바로 이어져 있는가: `05_ADVISOR_ORG.md` 3.7, 정본의 3절
 tail=re.compile(r'(?:_v(?:\d+|N\+1|N))?(?:\.md)?[`」』)]*의? ?')
 SPEC=r'(\d+(?:\.\d+)?(?:[~·]\d+(?:\.\d+)?)*)'
@@ -56,7 +57,7 @@ def guess(s,tgt,how,seen):
     if how=='자기' and '.' in s and not subsections(tgt):
         own=[k for k in S if s in S[k]]
         if len(own)==1: return own[0]
-bad=0;total=0;guessed=0
+bad=0;total=0;guessed=0;outside=0
 for fn,txt in files.items():
     header=[];intable=False
     for ln,line in enumerate(txt.splitlines(),1):
@@ -89,7 +90,7 @@ for fn,txt in files.items():
         seen={}
         for pos in sorted(found):
             spec,tgt,how,near=found[pos]
-            if tgt==EXT: continue
+            if tgt==EXT: outside+=len(expand(spec)); continue
             for s in expand(spec):
                 total+=1
                 if s in S.get(tgt,()):
@@ -98,4 +99,4 @@ for fn,txt in files.items():
                 g=None if near else guess(s,tgt,how,seen)
                 if g: guessed+=1; print(f'{fn}:{ln} [추정→{g}] {s}절 :: {line.strip()[:160]}')
                 else: bad+=1; print(f'{fn}:{ln} [{how}→{tgt}] {s}절 없음 :: {line.strip()[:160]}')
-print('절 참조',total,'없음',bad,'추정',guessed)
+print('절 참조',total,'없음',bad,'추정',guessed,'외부',outside)

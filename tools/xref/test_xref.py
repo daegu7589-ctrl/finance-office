@@ -80,7 +80,7 @@ class TestXref(unittest.TestCase):
 class TestSec(unittest.TestCase):
     def check(self, text, name="03_ADVISOR_STARTUP.md"):
         out = run("sec.py", {name: text + "\n"})
-        m = re.search(r"^절 참조 (\d+) 없음 (\d+)(?: 추정 (\d+))?$", out, re.M)
+        m = re.search(r"^절 참조 (\d+) 없음 (\d+)(?: 추정 (\d+) 외부 \d+)?$", out, re.M)
         return int(m.group(1)), int(m.group(2)), int(m.group(3) or 0), out
 
     def assertResult(self, text, total, bad, guess=0, name="03_ADVISOR_STARTUP.md"):
@@ -124,6 +124,14 @@ class TestSec(unittest.TestCase):
     def test_report_section_is_outside_the_doc_set(self):
         self.assertResult("reports/20261127_G0_게이트점검_v1.md 7절", 0, 0)
         self.assertResult("근거 `20261127_G0_게이트점검_v1.md`, 7절", 1, 1)
+
+    def test_named_outside_document(self):
+        for line in ("설계안 v5 6절", "설계안 v5 4.4·12절", "(검토서 2절)", "G0 재점검 4절", "설계안 v5 5.5, 확인"):
+            with self.subTest(line):
+                self.assertResult(line, 0, 0)
+        self.assertIn("외부 2", self.check("설계안 v5 4.4·12절")[-1])
+        self.assertResult("설계안 v5와 `05_ADVISOR_ORG.md` 9절", 1, 1)
+        self.assertResult("정본 16절, 설계안 v5 6절", 1, 1)
 
     # 접미어 없는 절 번호
     def test_suffixless_missing_section(self):
