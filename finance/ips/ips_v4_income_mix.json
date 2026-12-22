@@ -1,0 +1,10 @@
+{
+  "version": "v4-income-mix-1",
+  "date": "2026-12-22",
+  "status": "모든 수치는 E0. 본인 계좌 시험용 제안이며 고객 자산에는 쓰지 않는다. 주식 부분은 ips_v3_income.json(v3-income-5)을 그대로 쓴다. 듀레이션 문턱은 과거 시험을 돌리기 전에 정했고 결과를 본 뒤 바꾸지 않았다. 채권 비중 문턱은 시험하지 못했다.",
+  "target": {"spread_pp": 1.5, "basis": "세금을 떼기 전. 기준금리 + 1.5%p"},
+  "bond_weight": {"base": 0.50, "band": 0.05, "gap_wide_pp": 2.0, "gap_narrow_pp": 1.0},
+  "duration": {"base": 3.0, "band": 1.0, "base_rate_months": 6, "slope_steep_pp": 1.0, "slope_flat_pp": 0.3, "cpi_months": 3, "cpi_change_pp": 0.3},
+  "views": {"weight": 0.0, "max_shift_years": 0.5, "min_scored": 30},
+  "bonds": "원화 채권만. 신용등급 AA- 이상 회사채를 만기가 다른 ETF로 나누어 담고, 듀레이션을 늘릴 때는 국고채 10년 ETF, 줄일 때는 만기가 짧은 채권 ETF를 쓴다"
+}
