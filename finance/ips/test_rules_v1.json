@@ -1,0 +1,113 @@
+{
+ "id": "TEST-2026-001",
+ "version": 1,
+ "approved_by": "Jay 2026-12-22 카드 선택 「추세추종과 공시 읽기 함께」",
+ "mode": "paper",
+ "note": "결과를 보기 전에 고정한다. 바꾸면 새 번호로 올리고 기록을 처음부터 쌓는다. 모든 수치는 E0(가정)이다. 돈은 배정하지 않는다.",
+ "overlay": {
+  "symbols": [
+   "SPY",
+   "VTI",
+   "AGG",
+   "BND",
+   "RSST",
+   "RSBT",
+   "BIL"
+  ],
+  "cash_id": "BIL",
+  "arms": {
+   "overlay": {
+    "SPY": 0.25,
+    "VTI": 0.25,
+    "AGG": 0.15,
+    "BND": 0.15,
+    "RSST": 0.1,
+    "RSBT": 0.1
+   },
+   "bench": {
+    "SPY": 0.3,
+    "VTI": 0.3,
+    "AGG": 0.2,
+    "BND": 0.2
+   }
+  },
+  "exposure": {
+   "RSST": {
+    "stock": 1,
+    "trend": 1
+   },
+   "RSBT": {
+    "bond": 1,
+    "trend": 1
+   }
+  },
+  "rebalance": "3·6·9·12월 마지막 완료 주 다음 주의 첫 시가",
+  "start": "규칙을 올린 뒤 처음 받은 완료 주의 다음 주 첫 시가",
+  "cost_per_side": 0.003,
+  "stop_twin": {
+   "halve": 0.16,
+   "stop": 0.25,
+   "note": "D-047 한도를 넣은 기록. 합격 판정에는 쓰지 않는다"
+  },
+  "pass": {
+   "after_weeks": 156,
+   "return_above_bench": true,
+   "sharpe_above_bench": true,
+   "max_dd_extra": 0.03
+  },
+  "fail_stop": {
+   "relative_value": -0.08,
+   "note": "overlay 평가액 / bench 평가액 - 1"
+  },
+  "operations_check_weeks": 52
+ },
+ "disclosure": {
+  "markets": {
+   "Y": "KOSPI",
+   "K": "KOSDAQ"
+  },
+  "report_types": [
+   "주식소각결정",
+   "자기주식취득결정",
+   "자기주식취득신탁계약체결결정",
+   "자기주식처분결정",
+   "유상증자결정",
+   "무상증자결정",
+   "전환사채권발행결정",
+   "신주인수권부사채권발행결정",
+   "영업(잠정)실적",
+   "매출액또는손익구조",
+   "단일판매ㆍ공급계약체결",
+   "현금ㆍ현물배당결정"
+  ],
+  "exclude": [
+   "[기재정정]",
+   "[첨부정정]",
+   "[첨부추가]",
+   "자회사의주요경영사항",
+   "종속회사의주요경영사항"
+  ],
+  "sample_per_day": 10,
+  "sampling": "조건에 맞는 그날 공시 전체를 접수번호의 sha256 순으로 늘어놓고 앞에서 10건. 같은 회사는 첫 건만. 고른 것은 모두 예측한다",
+  "question": "진입 시가부터 60거래일째 종가까지 그 종목이 시장 지수보다 많이 오를 확률",
+  "entry": "예측을 장부에 올린 날보다 뒤에 처음 열린 거래일의 시가",
+  "hold_days": 60,
+  "max_age_days": 4,
+  "buy_if_p_at_least": 0.6,
+  "round_trip_cost": 0.007,
+  "delisted": "상장폐지는 -100%. 거래정지는 거래가 다시 열린 첫 종가로 채점",
+  "decide_at_buys": 800,
+  "futility": {
+   "buys": 400,
+   "mean_net_excess_at_most": 0.0
+  },
+  "pass": {
+   "mean_net_excess_above": 0.0,
+   "clustered_t_at_least": 2.0,
+   "brier_beats_baseline": true
+  },
+  "cluster": "진입한 주",
+  "weight": 0.0,
+  "after_pass": "본인 계좌 소액 시험안을 따로 올려 Jay가 정한다. 고객 상품에는 넣지 않는다(D-044)"
+ }
+}
