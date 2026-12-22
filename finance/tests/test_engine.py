@@ -366,7 +366,7 @@ class TestCommand(unittest.TestCase):
                 w = csv.DictWriter(f, rs[0].keys()); w.writeheader(); w.writerows(rs)
             with open(os.path.join(root, s + ".csv"), "rb") as f:
                 files[s] = {"sha256": hashlib.sha256(f.read()).hexdigest()}
-        self.manifest(root, {"retrieved": today.isoformat(), "files": files})
+        self.manifest(root, {"retrieved": today.isoformat() + " 23:00", "files": files})
         return files
 
     def manifest(self, root, m):

@@ -46,6 +46,15 @@ def _read(path):
     return rows
 
 
+def received(text: str) -> str:
+    """자료를 받은 날. 미국 금요일 장은 한국 시간 토요일 아침에 끝난다. 토요일 7시 전에 받았거나 시각이 없으면
+    금요일에 받은 것으로 보아, 덜 끝난 주를 완료 주로 적지 않게 한다. 적는 꼴: 2026-12-26 07:30 KST"""
+    day = date.fromisoformat(text[:10])
+    if day.weekday() == 5 and (text[13:14] != ":" or text[11:16] < "07:00"):
+        day -= timedelta(days=1)
+    return day.isoformat()
+
+
 def verify_manifest(folder: str, symbols) -> tuple[list[str], str]:
     """(목록에 없거나 sha256이 다른 파일, 자료를 받은 날). 목록과 파일을 함께 고친 것은 잡지 못한다."""
     with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as f:
@@ -56,7 +65,7 @@ def verify_manifest(folder: str, symbols) -> tuple[list[str], str]:
         with open(os.path.join(folder, name + ".csv"), "rb") as f:
             if hashlib.sha256(f.read()).hexdigest() != meta["sha256"]:
                 bad.append(name)
-    return bad, m["retrieved"][:10]
+    return bad, received(m["retrieved"])
 
 
 def _verdict(flags) -> dict:

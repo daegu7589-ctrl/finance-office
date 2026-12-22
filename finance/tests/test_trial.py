@@ -118,9 +118,41 @@ class TestOverlay(unittest.TestCase):
                 overlay.update(t, panel(8, "2027-01-22", split=True), O)
         with tempfile.TemporaryDirectory() as t:
             overlay.start(t, panel(), O, SAT)
-            p = panel(7, "2027-01-15"); p.raw_close["AGG"][5] = 99.0
+            p = panel(7, "2027-01-15"); p.raw_close["AGG"][5] = p.close["AGG"][5] = 99.0
             with self.assertRaises(ledger.Halted):
                 overlay.update(t, p, O)
+            with self.assertRaises(ledger.LedgerError):
+                overlay.keep(t, "2027-01-08", " ")
+            overlay.keep(t, "2027-01-08", "시험 승인")
+            self.assertEqual(overlay.update(t, p, O), 1)
+
+    def test_missing_dividend_halts(self):
+        with tempfile.TemporaryDirectory() as t:
+            overlay.start(t, panel(), O, SAT)
+            p = panel(7, "2027-01-15")
+            p.close["RSST"][6] = p.close["RSST"][5] * 1.003   # 조정 가격에는 있는 0.3% 분배금이 분배금 칸에 없다
+            with self.assertRaises(ledger.Halted):
+                overlay.update(t, p, O)
+
+    def test_approved_split_continues_with_the_same_value(self):
+        with tempfile.TemporaryDirectory() as t:
+            overlay.start(t, panel(), O, SAT)
+            overlay.update(t, panel(7, "2027-01-15"), O)
+            with self.assertRaises(OrderBlocked):
+                overlay.split(t, "SPY", "2027-01-22", 2, "멈추지 않은 장부")
+            p = panel(8, "2027-01-22", split=True)
+            with self.assertRaises(ledger.Halted):
+                overlay.update(t, p, O)
+            overlay.split(t, "SPY", "2027-01-22", 2, "시험 승인")
+            self.assertEqual(overlay.update(t, p, O), 1)
+            r = overlay.status(t, O)
+            self.assertEqual(r["weeks"], 2)
+            self.assertAlmostEqual(r["arms"]["bench"]["value"], 100 * (1 - O["cost_per_side"]))
+
+    def test_early_saturday_download_counts_as_friday(self):
+        for text, day in (("2026-12-26 06:59 KST", "2026-12-25"), ("2026-12-26 KST", "2026-12-25"),
+                          ("2026-12-26 07:00 KST", "2026-12-26"), ("2026-12-28 KST", "2026-12-28")):
+            self.assertEqual(data.received(text), day)
 
 
 def items(n=30, day="20270104"):
@@ -220,6 +252,60 @@ class TestDisclosure(unittest.TestCase):
             self.assertEqual(r["weight"], 0.0)
             with self.assertRaises(ValueError):
                 disclosure.score(t, dict(D, buy_if_p_at_least=.5), "2027-06-01", px)
+            # 한 번 적은 채점은 시세가 바뀌거나 앞이 잘려도 그대로다
+            again = disclosure.score(t, D, "2029-06-01", lambda s: px(s)[70:])
+            self.assertEqual((again["so_far"], again["errors"]), (r["so_far"], {}))
+            self.assertEqual([x["kind"] for x in ledger.Ledger(t).replay()], ["batch", "outcomes"])
+
+    def test_same_day_and_empty_lists_are_refused_and_gaps_are_shown(self):
+        with tempfile.TemporaryDirectory() as t:
+            same_day = datetime(2027, 1, 4, 12, tzinfo=timezone.utc)
+            for lst, when in ((items(), same_day), ([], NOW)):
+                with self.assertRaises(ValueError):
+                    disclosure.log(t, "2027-01-04", lst, self.fc() if lst else [], D, "m", when)
+            self.assertEqual(disclosure.log(t, "2027-01-04", items(), self.fc(), D, "m", NOW)["listed"], 30)
+            nxt = items(day="20270107")
+            fc = [{"rcept_no": x["rcept_no"], "p": .5, "reason": "시험"} for x in disclosure.pick(nxt, D)[0]]
+            disclosure.log(t, "2027-01-07", nxt, fc, D, "m", NOW + timedelta(days=3))
+            r = disclosure.score(t, D, "2027-01-10", None)
+            self.assertEqual(r["missing_days"], ["2027-01-05", "2027-01-06"])
+
+    def test_one_bad_feed_does_not_stop_scoring_and_delisting_resolves_it(self):
+        with tempfile.TemporaryDirectory() as t:
+            rows = disclosure.log(t, "2027-01-04", items(), self.fc(), D, "m", NOW)["forecasts"]
+            code = rows[-1]["stock_code"]
+            px = lambda s: [] if s == code else [(d, 100., 101., 1) for d in days(90)]
+            r = disclosure.score(t, D, "2027-06-01", px)
+            self.assertEqual((r["scored"], r["pending"], list(r["errors"])), (9, 1, [rows[-1]["rcept_no"]]))
+            disclosure.mark_delisted(t, code, "2027-02-01", "시험")
+            r = disclosure.score(t, D, "2027-06-01", px)
+            self.assertEqual((r["scored"], r["void"], r["errors"]), (10, 0, {}))
+            lost = ledger.Ledger(t).replay()[-1]["payload"]["rows"][0]
+            self.assertEqual((lost["stock_return"], lost["outcome"]), (-1.0, 0))
+
+    def test_prices_cut_after_the_forecast_are_refused(self):
+        b = [(d, 100., 100., 1) for d in days(200)]
+        with self.assertRaises(ValueError):
+            disclosure.outcome({}, "2027-01-05", b[5:], b[5:], D, "2029-01-01")
+
+    def test_overlapping_weeks_lower_the_reference_t(self):
+        r = self.rows(100, lambda i: .10 if (i // 40) % 2 == 0 else -.02)
+        s = disclosure._summary(r, 0.0)
+        self.assertLess(s["t_overlap"], s["t"])
+
+    def test_rewritten_ledger_is_caught_by_the_anchor(self):
+        with tempfile.TemporaryDirectory() as t:
+            root, anchors = os.path.join(t, "x", "disclosure"), os.path.join(t, "anchors")
+            disclosure.log(root, "2027-01-04", items(), self.fc(), D, "m", NOW)
+            trial._anchor(root, anchors, write=True)
+            trial._anchor(root, anchors)
+            fake = os.path.join(t, "y")
+            disclosure.log(fake, "2027-01-04", items(), self.fc(.9), D, "m", NOW)
+            for n in ("head.json", os.path.join("records", "00000000.json")):
+                os.replace(os.path.join(fake, n), os.path.join(root, n))
+            ledger.Ledger(root).replay()   # 사슬만 보면 멀쩡하다
+            with self.assertRaises(ledger.LedgerError):
+                trial._anchor(root, anchors)
 
 
 if __name__ == "__main__":

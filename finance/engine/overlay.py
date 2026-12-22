@@ -9,11 +9,12 @@ from datetime import date, datetime, timedelta, timezone
 from math import sqrt
 from statistics import mean, stdev
 
-from finance.engine.paper import SPLIT, _usable, fingerprint
+from finance.engine.paper import _usable, fingerprint
 from finance.engine.trade import OrderBlocked
 from finance.safety import ledger as L
 
 START = 100.0
+GAP, GAP_PER_YIELD = 0.0005, 0.15   # 조정 가격과 어긋나도 되는 폭. 2015~2026년 ETF 10개의 실제 최댓값보다 조금 넓다(E0)
 MARKET_OPEN_UTC = (13, 30)   # 미국 장이 가장 일찍 열리는 시각(서머타임)
 
 
@@ -57,27 +58,65 @@ def update(root: str, panel, rules: dict) -> int:
         raise OrderBlocked("규칙이 시작할 때와 다르다. 새 시험으로 처음부터 기록해야 한다")
     if panel.checks["verdict"] == "BLOCKING" or panel.checks.get("proxies"):
         raise OrderBlocked("자료 점검을 통과하지 못했거나 다른 상품의 시세로 대신했다")
-    bars = _bars(recs)
-    last = bars[-1]
+    last = _raw(recs)[-1]
+    kept = {r["payload"]["date"] for r in recs if r["kind"] == "keep"}
+    splits = {(r["payload"]["symbol"], r["payload"]["date"]): r["payload"]["ratio"] for r in recs if r["kind"] == "split"}
     if last["date"] not in panel.dates:
         raise OrderBlocked(f"{last['date']} 자료가 없어 앞 기록과 이을 수 없다")
     n = panel.index(last["date"])
-    if any(abs(panel.raw_close[s][n] / last["close"][s] - 1) > 1e-6 for s in last["close"]):
+    if last["date"] not in kept and any(abs(panel.raw_close[s][n] / last["close"][s] - 1) > 1e-6 for s in last["close"]):
         led.halt(f"{last['date']} 가격이 장부와 다르다")
         raise L.Halted("이미 적은 가격이 바뀌었다. 사람이 확인해야 한다")
     for i in range(n + 1, len(panel.dates)):
         for s in panel.close:
             adj = panel.close[s][i] / panel.close[s][i - 1]
-            raw = (panel.raw_close[s][i] + panel.dividends[s][i]) / panel.raw_close[s][i - 1]
-            if abs(adj / raw - 1) > SPLIT:
-                led.halt(f"{s} {panel.dates[i]} 분할 의심")
-                raise L.Halted(f"{s} {panel.dates[i]}: 주식 분할 의심. 사람이 확인해야 한다")
+            before, k = panel.raw_close[s][i - 1], splits.get((s, panel.dates[i]), 1.0)
+            raw = (panel.raw_close[s][i] + panel.dividends[s][i]) * k / before
+            if abs(adj / raw - 1) > GAP + GAP_PER_YIELD * panel.dividends[s][i] / before:
+                led.halt(f"{s} {panel.dates[i]} 분할이나 빠진 분배금 의심")
+                raise L.Halted(f"{s} {panel.dates[i]}: 주식 분할이나 빠진 분배금이 의심된다. 사람이 확인해야 한다")
         led.append("week", _bar(panel, i))
     return len(panel.dates) - 1 - n
 
 
-def _bars(recs):
+def split(root: str, symbol: str, day: str, ratio: float, approval: str, *, open_is_old: bool = False):
+    """분할로 멈춘 장부를 Jay 승인으로 잇는다. ratio: 한 주가 몇 주로 되었나. day: 분할이 든 주의 날짜.
+    open_is_old: 주 중간에 분할되어 그 주 시가가 옛 단위면 참. 적은 가격은 고치지 않고 셈할 때만 단위를 맞춘다."""
+    if ratio <= 0 or not any(symbol in b["close"] for b in _raw(L.Ledger(root).replay())):
+        raise ValueError("상품이나 분할 비율이 맞지 않는다")
+    _correct(root, "split", {"symbol": symbol, "date": day, "ratio": float(ratio), "open_is_old": open_is_old}, approval)
+
+
+def keep(root: str, day: str, approval: str):
+    """시세 제공자가 이미 적은 가격을 고쳐 멈췄을 때, 먼저 적은 가격을 그대로 두고 잇는다."""
+    if day != _raw(L.Ledger(root).replay())[-1]["date"]:
+        raise ValueError("마지막으로 적은 주에만 쓸 수 있다")
+    _correct(root, "keep", {"date": day}, approval)
+
+
+def _correct(root, kind, payload, approval):
+    led = L.Ledger(root)
+    if not led.is_halted():
+        raise OrderBlocked("멈춘 장부에만 바로잡는 기록을 넣는다")
+    led.resume(approval)
+    led.append(kind, dict(payload, approval_ref=approval))
+
+
+def _raw(recs):
     return [recs[0]["payload"]["base"]] + [r["payload"] for r in recs if r["kind"] == "week"]
+
+
+def _bars(recs):
+    """적은 가격을 지금의 주식 단위로 맞춘 목록."""
+    bars = [{**b, **{k: dict(b[k]) for k in ("open", "close", "dividend")}} for b in _raw(recs)]
+    for r in recs:
+        if r["kind"] == "split":
+            x = r["payload"]
+            for b in bars:
+                for k in ("open", "close", "dividend"):
+                    if b["date"] < x["date"] or (k == "open" and x["open_is_old"] and b["date"] == x["date"]):
+                        b[k][x["symbol"]] /= x["ratio"]
+    return bars
 
 
 def simulate(bars: list[dict], rules: dict, arm: str, stops: bool = False) -> list[float]:
