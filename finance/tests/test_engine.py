@@ -384,5 +384,37 @@ class TestStatistics(unittest.TestCase):
         self.assertAlmostEqual(backtest.max_drawdown([1, 2, 1, 3]), .5)
 
 
+class TestSecondEdition(unittest.TestCase):
+    V2 = [json.load(open(os.path.join(os.path.dirname(__file__), "..", "ips", f"ips_{t}.json"), encoding="utf-8"))
+          for t in ("v2a", "v2b")]
+
+    def test_empty_slots_go_back_to_the_backbone(self):
+        for ips in self.V2:
+            for mp, m in ips["models"].items():
+                f = {s: {"momentum_excess": -.1, "trend_gap": .1} for s in ips["universe"]}
+                w, _ = allocate.select(ips, mp, f)
+                self.assertEqual({s: x for s, x in w.items() if x > 1e-9 and s != "BIL"}, m["core"])
+                f.update({s: {"momentum_excess": .1, "trend_gap": .1} for s in m["satellite_candidates"]})
+                w, why = allocate.select(ips, mp, f)
+                self.assertAlmostEqual(sum(w.values()), 1.0)
+                risky = sum(x for s, x in w.items() if s != "BIL")
+                self.assertAlmostEqual(risky, sum(m["core"].values()))   # 위성이 들어와도 위험 자산 몫은 그대로
+                self.assertEqual(sum(y["weight"] > 0 for y in why if y["role"] == "satellite"), m["satellite_slots"])
+
+    def test_satellite_must_beat_the_backbone(self):
+        ips = self.V2[1]
+        f = {s: {"momentum_excess": .10, "trend_gap": .1} for s in ips["universe"]}
+        f["GLD"] = {"momentum_excess": .11, "trend_gap": .1}
+        w, _ = allocate.select(ips, "growth", f)
+        self.assertIn("GLD", w)
+        self.assertNotIn("EFA", w)
+
+    def test_stand_in_prices_cannot_trade(self):
+        p = data.build(raw())
+        p.checks["proxies"] = {"VTI": "SPY"}
+        with tempfile.TemporaryDirectory() as r, self.assertRaises(trade.OrderBlocked):
+            paper.cycle(r, p, IPS, "growth", cash=1e6, data_ref="t", now=after(p))
+
+
 if __name__ == "__main__":
     unittest.main()

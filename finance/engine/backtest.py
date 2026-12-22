@@ -87,6 +87,8 @@ def policy_mix(ips: dict, mp: str) -> dict:
     """신호를 끈 같은 정책: 위성 몫을 후보 전부에 똑같이 나눈다."""
     m = ips["models"][mp]
     w = dict(m["core"])
+    if ips["signal"].get("satellite_funding") == "core":   # 2판의 신호 없는 정책은 뼈대 그대로다
+        return dict(w, **{ips["cash_id"]: 1.0 - sum(w.values())})
     each = m["satellite_slots"] * m["satellite_weight"] / len(m["satellite_candidates"])
     for s in m["satellite_candidates"]:
         w[s] = w.get(s, 0.0) + each

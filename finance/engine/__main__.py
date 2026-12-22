@@ -24,7 +24,7 @@ def main(argv=None):
     a.add_argument("cmd", choices=["check", "backtest", "paper", "status", "resume"])
     a.add_argument("--data", required=True)
     a.add_argument("--root", help="모의 매매 장부 폴더")
-    a.add_argument("--ips", default=os.path.join(HERE, "ips", "ips_v1.json"))
+    a.add_argument("--ips", default=os.path.join(HERE, "ips", "ips_v1.json"), help="투자정책서. 2판은 ips_v2a.json, ips_v2b.json")
     a.add_argument("--lookthrough", default=os.path.join(HERE, "ips", "lookthrough_20261218.json"))
     a.add_argument("--views", help="의견 파일")
     a.add_argument("--cash", type=float, default=100000.0, help="MP마다 넣는 모의 자금(달러)")
@@ -36,7 +36,7 @@ def main(argv=None):
     if x.cmd in ("paper", "status", "resume") and not x.root:
         a.error("--root가 필요하다")
     ips = _json(x.ips)
-    panel = data.load(x.data, list(ips["universe"]))
+    panel = data.load(x.data, ips["universe"])
     if x.cmd == "check":
         res = panel.checks
     elif x.cmd == "backtest":

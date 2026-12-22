@@ -151,8 +151,17 @@ def build(raw: dict, retrieved: str | None = None) -> Panel:
     return p
 
 
-def load(folder: str, symbols) -> Panel:
+def load(folder: str, universe) -> Panel:
+    """universe: 투자정책서의 상품 목록. 시세 파일이 없고 `proxy`가 적힌 상품은 그 상품의 시세로 대신하고 표시한다.
+    대신 쓴 상품이 있으면 백테스트만 할 수 있고 모의 매매는 거부된다(paper.cycle)."""
+    swap = {s: universe[s]["proxy"] for s in universe if isinstance(universe, dict) and "proxy" in universe[s]
+            and not os.path.exists(os.path.join(folder, s + ".csv"))}
+    symbols = [s for s in universe if s not in swap]
     bad, retrieved = verify_manifest(folder, symbols)
     if bad:
         raise ValueError(f"자료가 목록에 없거나 해시가 다르다: {bad}")
-    return build({s: _read(os.path.join(folder, s + ".csv")) for s in symbols}, retrieved)
+    raw = {s: _read(os.path.join(folder, s + ".csv")) for s in symbols}
+    raw.update({s: raw[p] for s, p in swap.items()})
+    panel = build(raw, retrieved)
+    panel.checks["proxies"] = swap
+    return panel

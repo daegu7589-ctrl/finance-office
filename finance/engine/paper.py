@@ -168,6 +168,8 @@ def cycle(root: str, panel, ips: dict, mp: str, *, cash: float, data_ref: str, l
         raise L.Halted("정지 상태다. 재개는 Jay 승인이 필요하다")
     if panel.dates and (now.date() - date.fromisoformat(panel.dates[-1])).days > STALE_DAYS:
         raise trade.OrderBlocked(f"자료가 오래됐다: 기준일 {panel.dates[-1]}, 오늘 {now.date()}")
+    if panel.checks.get("proxies"):
+        raise trade.OrderBlocked(f"시세를 다른 상품으로 대신했다: {panel.checks['proxies']}")
     mark, known = fingerprint(ips), Account(led.replay()).ips
     if known and known != mark:
         if not ips_approval.strip():

@@ -20,7 +20,10 @@ def limits_of(ips: dict, mp: str) -> risk_clamp.Limits:
 def select(ips: dict, mp: str, facts: dict) -> tuple[dict, list]:
     """한도 적용 전 모델 비중과 상품별 이유."""
     m, cash = ips["models"][mp], ips["cash_id"]
-    w = dict(m["core"])
+    from_core = ips["signal"].get("satellite_funding", "cash") == "core"
+    w, whole = dict(m["core"]), sum(m["core"].values())
+    # 2판: 위성은 뼈대를 밀어내고 들어오므로, 뼈대보다 추세가 좋아야 한다
+    bar = max(0.0, sum(x * facts[s]["momentum_excess"] for s, x in m["core"].items()) / whole) if from_core else 0.0
     why = [{"asset": s, "role": "core", "weight": x, "reason": "투자정책서의 고정 코어 비중", "evidence": []}
            for s, x in m["core"].items()]
     ranked = sorted(m["satellite_candidates"], key=lambda s: (-facts[s]["momentum_excess"], s))
@@ -28,8 +31,8 @@ def select(ips: dict, mp: str, facts: dict) -> tuple[dict, list]:
     for rank, s in enumerate(ranked, 1):
         f = facts[s]
         fail = []
-        if f["momentum_excess"] <= 0:
-            fail.append("1년 추세가 현금보다 낮음")
+        if f["momentum_excess"] <= bar:
+            fail.append("1년 추세가 뼈대나 현금보다 낮음" if from_core else "1년 추세가 현금보다 낮음")
         if f["trend_gap"] <= 0:
             fail.append("가격이 40주 평균 아래")
         if not fail and taken >= m["satellite_slots"]:
@@ -39,8 +42,16 @@ def select(ips: dict, mp: str, facts: dict) -> tuple[dict, list]:
             x, taken = m["satellite_weight"], taken + 1
             w[s] = w.get(s, 0.0) + x
         why.append({"asset": s, "role": "satellite", "weight": x, "rank": rank,
-                    "reason": "편입: 1년 추세가 현금보다 높고 가격이 40주 평균 위" if not fail else "제외: " + ", ".join(fail),
+                    "reason": ("편입: 1년 추세가 뼈대와 현금보다 높고 가격이 40주 평균 위" if from_core else
+                               "편입: 1년 추세가 현금보다 높고 가격이 40주 평균 위") if not fail else "제외: " + ", ".join(fail),
                     "evidence": ["momentum_excess", "trend_gap"]})
+    if from_core:   # 위성 자리가 비면 현금이 아니라 뼈대로 채운다
+        room = 1.0 - taken * m["satellite_weight"] / whole
+        for s, x in m["core"].items():
+            w[s] = x * room
+        for y in why:
+            if y["role"] == "core":
+                y.update(weight=w[y["asset"]], reason="뼈대 비중에서 위성 몫을 고르게 뺀 값")
     w[cash] = 1.0 - sum(w.values())
     if w[cash] < -1e-9:
         raise ValueError("비중 합이 100%를 넘는다")
