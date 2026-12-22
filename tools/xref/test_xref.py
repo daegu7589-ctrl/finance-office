@@ -168,5 +168,27 @@ class TestSec(unittest.TestCase):
                 self.assertResult(line, 1, 1)
 
 
+class TestVersionOrder(unittest.TestCase):
+    """판이 두 자리가 되어도 번호가 가장 큰 판을 기준으로 삼는다."""
+    V9 = {"10_COMPANY_STATE_v9.md": "## 1. 절\n", "11_DECISION_LOG_v9.md": "| D-001 | 결정 |\n"}
+    V10 = {"10_COMPANY_STATE_v10.md": "## 1. 절\n## 16. 새 절\n",
+           "11_DECISION_LOG_v10.md": "| D-001 | 결정 |\n| D-002 | 결정 |\n"}
+
+    def run_with(self, script, line):
+        old = dict(BASE)
+        BASE.update({**self.V9, **self.V10})
+        try:
+            return run(script, {"01_README.md": line + "\n"})
+        finally:
+            BASE.clear()
+            BASE.update(old)
+
+    def test_xref_uses_v10(self):
+        self.assertRegex(self.run_with("xref.py", "D-002, 정본 16절"), r"(?m)^문제 0$")
+
+    def test_sec_uses_v10(self):
+        self.assertRegex(self.run_with("sec.py", "정본 16절"), r"절 참조 1 없음 0 ")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,8 @@
 import re,sys,os,glob
 D=sys.argv[1]
-files={os.path.basename(p):open(p,encoding='utf-8').read() for p in sorted(glob.glob(D+'/*.md'))}
+# 판 번호는 숫자로 견준다(_v10이 _v9보다 뒤). 문서별 마지막 판이 기준이 된다
+def order(p): return [int(x) if x.isdigit() else x for x in re.split(r'(\d+)',os.path.basename(p))]
+files={os.path.basename(p):open(p,encoding='utf-8').read() for p in sorted(glob.glob(D+'/*.md'),key=order)}
 S={k[:2]:{m.group(1) for m in re.finditer(r'^#{2,3} (\d+(?:\.\d+)?)[\. ]',v,re.M)} for k,v in files.items()}
 def expand(spec):
     out=[]
