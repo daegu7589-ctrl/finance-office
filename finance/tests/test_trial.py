@@ -151,6 +151,12 @@ class TestDisclosure(unittest.TestCase):
         self.assertEqual(x, disclosure.pick(a[::-1], D)[0])
         self.assertEqual((len(x), len(fit)), (10, 27))
 
+    def test_subsidiary_filings_are_excluded_with_or_without_spaces(self):
+        a = items(2)
+        a[0]["report_nm"] = "유상증자결정(자회사의 주요경영사항)"
+        a[1]["report_nm"] = "유상증자결정(자회사의주요경영사항)"
+        self.assertEqual(disclosure.pick(a, D)[1], [])
+
     def test_every_picked_item_needs_a_forecast_and_no_late_or_second_entry(self):
         with tempfile.TemporaryDirectory() as t:
             for bad in (self.fc()[:-1], self.fc(1.0), [dict(f, reason=" ") for f in self.fc()]):

@@ -22,9 +22,11 @@ NAVER = "https://fchart.stock.naver.com/sise.nhn?symbol={}&timeframe=day&count={
 
 def pick(items: list[dict], rules: dict) -> tuple[list[dict], list[str]]:
     """items: 전자공시 목록(하루치). (고른 공시, 조건에 맞는 전체 접수번호)."""
+    def name(x):   # 전자공시는 같은 말도 띄어쓰기를 섞어 쓴다: "자회사의 주요경영사항", "자회사의주요경영사항"
+        return re.sub(r"\s+", "", x["report_nm"])
     fit = {x["rcept_no"]: x for x in items if x.get("corp_cls") in rules["markets"] and x.get("stock_code")
-           and any(t in x["report_nm"] for t in rules["report_types"])
-           and not any(t in x["report_nm"] for t in rules["exclude"])}
+           and any(t in name(x) for t in rules["report_types"])
+           and not any(t in name(x) for t in rules["exclude"])}
     order = sorted(fit, key=lambda n: hashlib.sha256(n.encode()).hexdigest())
     out, corps = [], set()
     for n in order:
