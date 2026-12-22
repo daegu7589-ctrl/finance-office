@@ -1,0 +1,10 @@
+{
+ "rules": "finance/ips/income_trial_v1.json",
+ "status": "미국 장이 열리기 전에 잠근 값. 매수는 사람의 승인이 있어야 한다",
+ "sha256": {
+  "rules": "8a6f871f71b21afdf0df56a17a8719cdd00a5ee9a294e282eb31d03aa91b1746",
+  "candidates": "65c9ae1c3cb32c8583172a036a1942c72e508d6a5fd3570d8d39077bb3370313",
+  "before": "432cf801f9f83021d0d0652eb4b5f1f8085632a2fdcc2fdf5c209b086b923175",
+  "code": "316b20f1f276c8609bfa821e1adee2c7a7792e910260704b7e1775d3ad7653bb"
+ }
+}
