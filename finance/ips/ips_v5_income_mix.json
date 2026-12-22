@@ -1,0 +1,194 @@
+{
+ "version": "v5-income-mix-1",
+ "date": "2026-12-22",
+ "status": "모든 수치는 E0. 본인 계좌 시험용 제안이며 고객 자산에는 쓰지 않는다. 결과를 본 뒤 바꾼 규칙이 있어 과거 시험 성과를 근거로 쓰지 않는다. 바꾼 것과 까닭은 docs/20261222_인컴_포트폴리오_v2.md에 적었다.",
+ "candidates": "finance/ips/income_candidates_20261222_v2.json",
+ "target": {
+  "base_rate_pct": 3.25,
+  "spread_pp": 1.5,
+  "stock_min_yield_pct": 5.0,
+  "basis": "세금을 떼기 전. 전체 이자율이 기준금리 + 1.5%p 이상. 주식 하한 5.0은 그 목표를 맞추려고 거꾸로 구한 값"
+ },
+ "screen_change": {
+  "min_yield_pct": 3.0,
+  "was": 3.5
+ },
+ "portfolio": {
+  "max_name": 0.08,
+  "min_name": 0.02,
+  "max_income_share": 0.1,
+  "max_sector": 0.2,
+  "min_names": 16,
+  "country": {
+   "US": 0.8,
+   "KR": 0.1,
+   "FR": 0.1
+  },
+  "groups": [
+   {
+    "name": "상가·카지노 리츠",
+    "ids": [
+     "ADC",
+     "EPRT",
+     "FRT",
+     "NNN",
+     "O",
+     "REG",
+     "VICI"
+    ],
+    "max": 0.12
+   }
+  ]
+ },
+ "objective": "한도를 모두 지키는 구성 가운데 원화로 잰 흔들림이 가장 작은 것",
+ "stock_share": 0.5,
+ "currency_by_country": {
+  "FR": "USD"
+ },
+ "usd_bonds": [
+  {
+   "id": "IBDV",
+   "name": "iShares iBonds 2030-12 회사채",
+   "weight": 0.15,
+   "yield_pct": 5.47,
+   "cash_pct": 4.7,
+   "duration": 3.1,
+   "pay_months": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "tax_pct": 15,
+   "price_ccy": "USD",
+   "corporate": 1,
+   "bbb": 0.54
+  },
+  {
+   "id": "UST3",
+   "name": "미국 국채 3년 직접",
+   "weight": 0.1,
+   "yield_pct": 4.75,
+   "cash_pct": 4.76,
+   "duration": 2.75,
+   "pay_months": [
+    6,
+    12
+   ],
+   "tax_pct": 15.4,
+   "price_ccy": "USD",
+   "corporate": 0,
+   "bbb": 0,
+   "direct": true
+  }
+ ],
+ "krw_bonds": [
+  {
+   "id": "0119H0",
+   "name": "KODEX 28-12 회사채(AA-이상)액티브",
+   "weight": 0.15,
+   "yield_pct": 4.06,
+   "cash_pct": 3.36,
+   "duration": 1.9,
+   "pay_months": [
+    12
+   ],
+   "tax_pct": 15.4,
+   "price_ccy": "KRW",
+   "corporate": 1,
+   "bbb": 0
+  },
+  {
+   "id": "0281M0",
+   "name": "KODEX 29-12 회사채(AA-이상)액티브",
+   "weight": 0.1,
+   "yield_pct": 4.06,
+   "cash_pct": 3.36,
+   "duration": 2.8,
+   "pay_months": [
+    12
+   ],
+   "tax_pct": 15.4,
+   "price_ccy": "KRW",
+   "corporate": 1,
+   "bbb": 0
+  }
+ ],
+ "bond_rules": {
+  "ust_min_quote_pct": 4.75,
+  "ust_else": "IBTJ",
+  "max_corporate_share_of_bonds": 0.8,
+  "max_bbb_of_total": 0.09,
+  "duration": [
+   2.0,
+   4.0
+  ],
+  "review": "2027-06부터 반년마다. 남은 만기가 2.2년 아래면 28-12를 더 긴 만기로 옮긴다",
+  "0281M0": "규모와 호가 차이를 확인하기 전에는 사지 않고, 안 되면 0119H0에 합친다"
+ },
+ "limits": {
+  "us_min": 0.6,
+  "target_pct": 4.75,
+  "usd_bonds": [
+   0.2,
+   0.3
+  ],
+  "krw_bonds": [
+   0.2,
+   0.3
+  ],
+  "stock_country": {
+   "US": [
+    0.36,
+    0.44
+   ],
+   "KR": [
+    0.03,
+    0.06
+   ],
+   "FR": [
+    0.03,
+    0.07
+   ]
+  }
+ },
+ "opinions": [
+  {
+   "id": "VICI",
+   "max_total": 0.01,
+   "until": "2027-03-31"
+  }
+ ],
+ "stop_buy": [
+  {
+   "id": "MO",
+   "why": "2026-12-24까지 인수 제안 여부가 정해진다. 사람이 다시 정할 때까지 사지 않는다"
+  }
+ ],
+ "views": {
+  "weight": 0.0,
+  "note": "AI 의견은 기록하고 채점만 한다"
+ },
+ "cash": {
+  "year_1": "2027년 1월 1일부터 12월 31일까지 실제로 지급된 돈을 모은다",
+  "spend": "2028년 1월부터 앞선 한 해에 받은 세후 돈의 12분의 1씩"
+ },
+ "search": {
+  "tries": 6,
+  "steps": 60000,
+  "note": "같은 흔들림(차이 0.01%p 안)을 내는 구성이 여럿이다. 찾는 횟수를 늘리면 한두 회사와 1~2%p가 달라진다"
+ },
+ "fallback": "회사가 빠져 5.0%로 구성이 나오지 않으면 주식 하한을 4.9%로 낮춘다. 그래도 나오지 않으면(버라이즌, 사노피, 토탈에너지스) 새로 사지 않고 나라 몫부터 사람이 다시 정한다",
+ "stop_new_buys": [
+  "산 가격으로 잰 주식 배당률이 4.88% 아래",
+  "원/달러가 1,141원 아래",
+  "담은 회사가 배당을 줄이거나 버라이즌·사노피·토탈에너지스 가운데 하나가 빠짐"
+ ]
+}
