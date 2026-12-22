@@ -5,8 +5,10 @@ facts 열쇠:
   yld 배당률(%), ret_1y 1년 수익률(%), dd_3y 3년 고점 대비(%), yld_rel 자기 5년 중앙 배당률의 몇 배,
   vol_3y 3년 변동성(%), years_since_cut 배당을 줄인 뒤 지난 햇수(줄인 적 없으면 None), type 유형,
   size_eok 시가총액(억원), kind finance|reit|general, cover_ni·cover_fcf·cover_ocf 배당 여력(배),
-  cover_worst 최근 3개 회계연도 가운데 가장 낮은 배당 여력(배)
+  cover_worst 최근 3개 회계연도 가운데 가장 낮은 배당 여력(배),
+  short_checks 지난 점검까지 여력 부족이 이어진 횟수, new_report 지난 점검 뒤 새 실적이 나왔는지
 """
+from datetime import timedelta
 
 GOOD, WATCH, REDUCE, OUT = "정상", "주의", "추가 매수 중지", "교체"
 
@@ -24,6 +26,14 @@ def warnings(f, rules):
     on = [why for key, bad, why in checks if f.get(key) is not None and bad(f[key])]
     missing = [key for key, _, _ in checks if f.get(key) is None]
     return on, missing
+
+
+def regular_yield(ttm, last_fiscal_year, paid_times, paid_times_before, price):
+    """정기 배당률(%). 배당 횟수가 막 늘었으면 한 해분 배당만 쓴다.
+
+    한 해분 결산배당에 다음 해 중간배당이 겹치면 최근 12개월 합계가 한 해분보다 커진다."""
+    dps = min(ttm, last_fiscal_year) if paid_times > paid_times_before else ttm
+    return 100 * dps / price
 
 
 def cover(f, rules):
@@ -66,42 +76,66 @@ def entry(f, rules):
     return (0 if why else limit), (why or on)
 
 
+def short_cover(f, rules):
+    """담은 회사의 배당 여력이 모자란 까닭과, 확인하지 못한 값. 기준은 담을 때보다 낮다."""
+    m = rules["monitor"]["cover_below"]
+    key, least, name = {
+        "finance": ("cover_ni", m["finance_ni"], "순이익"),
+        "reit": ("cover_ocf", m["reit_ocf"], "영업현금흐름"),
+        "general": ("cover_fcf", m["general_fcf"], "잉여현금흐름"),
+    }[f["kind"]]
+    v = f.get(key)
+    if v is None:
+        return [], [key]
+    return ([f"{name} {v:.2f}배로 {least}배에 못 미침"] if v < least else []), []
+
+
 def hold(f, rules, news=()):
     """담은 회사의 상태, 급한지, 까닭. news는 공시에서 확인한 일(monitor.out_news의 말)만 받는다.
 
-    f["short_checks"]는 지난 점검까지 배당 여력 부족이 이어진 횟수다."""
+    여력 부족은 새 실적이 나온 점검에서만 센다. 자료가 없는 것은 부족으로 세지 않고 「주의」로 둔다."""
     m = rules["monitor"]
     unknown = [n for n in news if n not in m["out_news"]]
     if unknown:
         raise ValueError("정해 두지 않은 소식입니다: " + ", ".join(unknown))
     on, missing = warnings(f, rules)
-    short = cover(f, rules)
-    repeated = bool(short) and f.get("short_checks", 0) + 1 >= m["out_at_short_checks"]
+    short, no_data = short_cover(f, rules)
+    count = f.get("short_checks", 0) + (1 if f.get("new_report", True) else 0)
+    repeated = bool(short) and count >= m["out_at_short_checks"]
     if news or repeated:
         urgent = any(n in m["urgent_news"] for n in news) or len(on) >= m["urgent_warnings_with_out"]
         why = list(news) + (["배당 여력 부족이 이어짐"] + short if repeated else []) + on
         return OUT, urgent, why
     if short or len(on) >= m["stop_buy_at_warnings"]:
         return REDUCE, False, short + on
-    if on or missing:
-        return WATCH, False, on + [f"값이 빠짐: {k}" for k in missing]
+    if on or missing or no_data:
+        return WATCH, False, on + [f"값이 빠짐: {k}" for k in missing + no_data]
     return GOOD, False, []
 
 
-def sell_day(today, next_ex, urgent, rules):
-    """언제부터 팔 수 있는지 (날짜, 까닭). 날짜는 datetime.date, 휴장일은 사람이 다음 거래일로 미룬다.
+def sell_day(today, next_ex, urgent, rules, last_trade=None):
+    """언제부터 팔지 (날짜, 까닭). 날짜는 datetime.date, 휴장일은 사람이 다음 거래일로 미룬다.
 
-    next_ex는 다음 배당락일. 모르면 None이고, 급하지 않으면 정해질 때까지 답을 내지 않는다."""
+    next_ex는 다음 배당락일, 모르면 None. last_trade는 합병으로 사라지는 회사의 마지막 거래일."""
+    t = rules["trade"]
     if urgent:
         return today, "위험 신호가 뚜렷해 배당락일을 기다리지 않음"
     if next_ex is None:
-        return None, "다음 배당락일을 먼저 확인해야 함"
-    wait = (next_ex - today).days
-    if wait < 0:
-        raise ValueError("다음 배당락일이 이미 지났습니다")
-    if wait <= rules["trade"]["wait_max_days"]:
-        return next_ex, "배당락일부터 팖. 그날 팔아도 배당을 받음"
-    return today, "다음 배당락일이 멀어 기다리지 않음"
+        day = today + timedelta(days=t["unknown_ex_max_days"])
+        why = "배당락일이 정해지면 그날, 정해지지 않으면 늦어도 이날 팖"
+    else:
+        wait = (next_ex - today).days
+        if wait < 0:
+            raise ValueError("다음 배당락일이 이미 지났습니다")
+        if wait <= t["wait_max_days"]:
+            day, why = next_ex, "배당락일부터 팖. 그날 팔아도 배당을 받음"
+        else:
+            day, why = today, "다음 배당락일이 멀어 기다리지 않음"
+    if last_trade is not None:
+        end = max(today, last_trade - timedelta(days=t["before_last_trade_days"]))
+        if end < day:
+            return end, "마지막 거래일이 가까워 배당락일을 기다리지 않음"
+    return day, why
 
 
 def no_gap(old_dps_12m, old_shares, new_dps_12m, new_shares):

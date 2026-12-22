@@ -56,9 +56,22 @@ class HoldTest(unittest.TestCase):
         state, urgent, _ = ir.hold(good(ret_1y=-40, dd_3y=-50, yld_rel=2, vol_3y=45, yld=9), RULES)
         self.assertEqual((state, urgent), (ir.REDUCE, False))
 
-    def test_short_cover_sells_only_when_repeated(self):
+    def test_short_cover_sells_only_when_repeated_on_new_reports(self):
         self.assertEqual(ir.hold(good(cover_fcf=0.8), RULES)[0], ir.REDUCE)
         self.assertEqual(ir.hold(good(cover_fcf=0.8, short_checks=1), RULES)[0], ir.OUT)
+        self.assertEqual(ir.hold(good(cover_fcf=0.8, short_checks=1, new_report=False), RULES)[0], ir.REDUCE)
+
+    def test_selling_bar_is_lower_than_buying_bar(self):
+        f = good(cover_fcf=1.1, cover_ni=0.5, cover_worst=0.9, short_checks=5)
+        self.assertEqual(ir.entry(f, RULES)[0], 0)
+        self.assertEqual(ir.hold(f, RULES)[0], ir.GOOD)
+
+    def test_missing_cover_is_watched_not_sold(self):
+        self.assertEqual(ir.hold(good(cover_fcf=None, short_checks=5), RULES)[0], ir.WATCH)
+
+    def test_delisting_is_urgent_and_merger_is_not(self):
+        self.assertEqual(ir.hold(good(), RULES, ["상장폐지 결정"])[:2], (ir.OUT, True))
+        self.assertEqual(ir.hold(good(), RULES, ["합병으로 사라짐"])[:2], (ir.OUT, False))
 
     def test_news_sells_and_urgency_follows_rules(self):
         m = RULES["monitor"]
@@ -89,9 +102,19 @@ class TradeTest(unittest.TestCase):
         self.assertEqual(ir.sell_day(self.today, dt.date(2027, 12, 29), False, RULES)[0], self.today)
 
     def test_unknown_or_past_ex_date(self):
-        self.assertIsNone(ir.sell_day(self.today, None, False, RULES)[0])
+        self.assertEqual(ir.sell_day(self.today, None, False, RULES)[0], dt.date(2027, 1, 21))
         with self.assertRaises(ValueError):
             ir.sell_day(self.today, dt.date(2026, 12, 1), False, RULES)
+
+    def test_merger_sells_before_the_last_trading_day(self):
+        ex, last = dt.date(2027, 2, 9), dt.date(2027, 1, 29)
+        self.assertEqual(ir.sell_day(self.today, ex, False, RULES, last)[0], dt.date(2027, 1, 19))
+        self.assertEqual(ir.sell_day(self.today, ex, False, RULES, dt.date(2026, 12, 24))[0], self.today)
+        self.assertEqual(ir.sell_day(self.today, ex, False, RULES, dt.date(2027, 6, 1))[0], ex)
+
+    def test_first_interim_dividend_does_not_inflate_yield(self):
+        self.assertAlmostEqual(ir.regular_yield(5250, 3500, 2, 1, 100000), 3.5)
+        self.assertAlmostEqual(ir.regular_yield(2400, 2300, 4, 4, 100000), 2.4)
 
     def test_no_gap(self):
         self.assertTrue(ir.no_gap(1000, 10, 500, 20))
@@ -110,15 +133,6 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(json.loads(json.dumps(got)), RESULT)
         self.assertEqual(inc.violations(got["weights"], CANDS, RULES), [])
         self.assertGreaterEqual(got["yield_pct"], 5.5)
-
-    def test_replacement_keeps_the_others(self):
-        w = dict(RESULT["weights"])
-        gone = "HPQ"
-        w.pop(gone)
-        new = inc.build([c for c in CANDS if c["id"] != gone], RULES, COV, keep=w)
-        self.assertNotIn(gone, new)
-        for k, v in w.items():
-            self.assertGreaterEqual(new[k], v - 1e-9)
 
     def test_target_follows_base_rate_upward_only(self):
         r = json.loads(json.dumps(RULES))
@@ -140,6 +154,56 @@ class BuildTest(unittest.TestCase):
             inc.check_candidates([dict(CANDS[0], pay=[[4, 0.5]])])
 
 
+class RefillTest(unittest.TestCase):
+    def check(self, held, gone, got, cands):
+        by = {c["id"]: c for c in cands}
+        self.assertAlmostEqual(sum(got["weights"].values()) + got["cash"], sum(held.values()), 6)
+        self.assertNotIn(gone, got["weights"])
+        for k, v in held.items():
+            if k != gone:
+                self.assertGreaterEqual(got["weights"][k], v - 1e-6)
+        sector, us = {}, 0
+        for k, v in got["weights"].items():
+            sector[by[k]["sector"]] = sector.get(by[k]["sector"], 0) + v
+            us += v if by[k]["country"] == "US" else 0
+        self.assertLessEqual(max(sector.values()), 0.30 + 1e-6)
+        self.assertLessEqual(us, 0.85 + 1e-6)
+        for k in got["bought"]:
+            self.assertLessEqual(got["weights"][k], inc.limit(by[k], RULES) + 1e-6)
+        if got["income_change_pp"] < 0:
+            self.assertTrue(any("줄어듦" in n for n in got["notes"]))
+
+    def test_every_company_can_be_replaced(self):
+        w = RESULT["weights"]
+        for gone in w:
+            got = inc.refill(w, gone, CANDS, RULES, COV)
+            self.check(w, gone, got, CANDS)
+            self.assertAlmostEqual(got["cash"], 0, 6, gone)
+            self.assertGreater(got["income_change_pp"], -0.25, gone)
+
+    def test_drifted_prices_and_new_warnings_do_not_stop_it(self):
+        w = dict(RESULT["weights"])
+        w["MO"] += 0.015
+        w["VZ"] -= 0.015
+        cands = [dict(c, yld=c["yld"] / 1.05, limit=0.04 if c["id"] == "FIBK" else c["limit"]) for c in CANDS]
+        got = inc.refill(w, "HPQ", cands, RULES, COV)
+        self.check(w, "HPQ", got, cands)
+        self.assertNotIn("MO", got["bought"])
+        self.assertNotIn("FIBK", got["bought"])
+
+    def test_stop_buy_is_respected_and_cash_is_the_last_resort(self):
+        w = RESULT["weights"]
+        everyone = [c["id"] for c in CANDS]
+        got = inc.refill(w, "030200", CANDS, RULES, COV, stop_buy=everyone)
+        self.assertEqual(got["bought"], {})
+        self.assertAlmostEqual(got["cash"], w["030200"])
+        self.assertTrue(any("현금" in n for n in got["notes"]))
+
+    def test_unknown_company_is_an_error(self):
+        with self.assertRaises(ValueError):
+            inc.refill(RESULT["weights"], "없음", CANDS, RULES, COV)
+
+
 class PayoutTest(unittest.TestCase):
     def test_first_year_pays_nothing_then_last_years_income(self):
         got = inc.payouts([1.0] * 12 + [2.0] * 12 + [0.0] * 12)
@@ -154,8 +218,12 @@ class PayoutTest(unittest.TestCase):
             balance += a - b
             self.assertGreaterEqual(balance, -1e-9)
 
-    def test_first_year_skips_the_first_two_months(self):
-        self.assertEqual(inc.first_year([1] * 12, 5), 10)
+    def test_first_year_needs_purchase_before_the_ex_month(self):
+        c = [dict(id="A", yld=6.0, pay=[[4, 1.0, 4]])]
+        self.assertEqual(inc.first_year({"A": 1.0}, c, 11), 6.0)
+        self.assertEqual(inc.first_year({"A": 1.0}, c, 12), 0)
+        self.assertEqual(inc.first_year({"A": 1.0}, c, 2), 0)
+        self.assertEqual(inc.first_year({"A": 1.0}, c, 5), 6.0)
 
 
 if __name__ == "__main__":

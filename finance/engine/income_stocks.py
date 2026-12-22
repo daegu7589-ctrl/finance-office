@@ -4,7 +4,7 @@
 목표 배당률과 한도를 지키면서 원화로 잰 흔들림이 가장 작은 비중을 찾는다.
 비중은 1% 단위이고 같은 입력이면 늘 같은 답이 나온다.
 
-회사를 뺄 때는 남는 회사의 비중을 건드리지 않고 빈자리만 다시 채운다(keep).
+회사를 뺄 때는 남는 회사를 팔지 않고 빈자리만 채운다(refill).
 첫 12개월 배당은 모으고, 그 뒤로는 앞선 12개월에 모은 돈을 매달 나누어 꺼낸다(payouts).
 
 쓰는 법:
@@ -28,9 +28,9 @@ def check_candidates(cands):
         if c["id"] in seen:
             raise ValueError(f"후보가 두 번 나옵니다: {c['id']}")
         seen.add(c["id"])
-        if abs(sum(p for _, p in c["pay"]) - 1) > 0.005:
+        if abs(sum(x[1] for x in c["pay"]) - 1) > 0.005:
             raise ValueError(f"달별 몫의 합이 1이 아닙니다: {c['id']}")
-        if any(not 1 <= m <= 12 for m, _ in c["pay"]):
+        if any(not 1 <= m <= 12 for m, *_ in c["pay"]):
             raise ValueError(f"달이 1~12가 아닙니다: {c['id']}")
         if c["yld"] <= 0:
             raise ValueError(f"배당률이 0 이하입니다: {c['id']}")
@@ -41,7 +41,7 @@ def monthly(weights, cands):
     out = [0.0] * 12
     for c in cands:
         w = weights.get(c["id"], 0)
-        for m, p in c["pay"]:
+        for m, p, *_ in c["pay"]:
             out[m - 1] += w * c["yld"] * p
     return out
 
@@ -114,33 +114,25 @@ def _score(n, cands, rules, cov):
     return pen + 100 * math.sqrt(max(0.0, variance(n, cov)))
 
 
-def build(cands, rules, cov, keep=None, tries=6, steps=12000):
+def build(cands, rules, cov, tries=6, steps=12000):
     """흔들림이 가장 작은 비중. cov는 {(id, id): 값} 꼴의 공분산.
 
-    keep을 주면 그 회사들의 비중은 그대로 두거나 늘리기만 하고, 빈자리만 채운다.
     두 회사 사이로 비중을 옮겨 보며 찾는다. 나빠지는 이동도 처음에는 조금 받아들여 한곳에 갇히는 것을
     막고, 마지막에는 나아지는 이동만 받는다. 난수 씨앗이 고정이라 답은 늘 같다."""
     check_candidates(cands)
     cands = sorted(cands, key=lambda c: c["id"])
     ids = [c["id"] for c in cands]
     m = [[cov[a, b] for b in ids] for a in ids]
-    keep = keep or {}
-    unknown = set(keep) - set(ids)
-    if unknown:
-        raise ValueError("남길 회사가 후보에 없습니다: " + ", ".join(sorted(unknown)))
-    base = [round(100 * keep.get(i, 0)) for i in ids]
-    if sum(base) > 100:
-        raise ValueError("남길 비중의 합이 100%를 넘습니다")
     top, top_n = None, None
     for t in range(tries):
         rnd = random.Random(7000 + t)
-        n = base[:]
-        for _ in range(100 - sum(base)):
+        n = [0] * len(ids)
+        for _ in range(100):
             n[rnd.randrange(len(n))] += 1
         now = _score(n, cands, rules, m)
         for s in range(steps):
             i, j, k = rnd.randrange(len(n)), rnd.randrange(len(n)), rnd.choice((1, 1, 2, 3, 8))
-            k = min(k, n[i] - base[i])
+            k = min(k, n[i])
             if i == j or k <= 0:
                 continue
             n[i] -= k
@@ -161,6 +153,88 @@ def build(cands, rules, cov, keep=None, tries=6, steps=12000):
     return w
 
 
+def refill(held, gone, cands, rules, cov, stop_buy=(), tries=8, steps=4000):
+    """gone을 판 돈으로 빈자리를 채운다. 답은 {weights, cash, bought, income_change_pp, notes}.
+
+    held는 지금 비중(가격이 움직인 뒤 값, 합은 1 이하). 남는 회사는 팔지 않는다.
+    cands에는 담기 규칙을 통과한 회사와 지금 담은 회사가 모두 있어야 하고, 통과하지 못한 회사의 limit은 0이다.
+    받을 배당이 줄지 않는 것을 먼저 맞추고, 그다음 흔들림을 줄인다. 배당을 맞출 수 없으면 가장 많이 받는
+    쪽으로 채우고 모자란 만큼을 알린다. 담을 곳이 없으면 현금으로 남긴다. 1% 단위로만 산다."""
+    if gone not in held:
+        raise ValueError(f"담고 있지 않은 회사입니다: {gone}")
+    by = {c["id"]: c for c in cands}
+    lost = [k for k in held if k not in by]
+    if lost:
+        raise ValueError("담은 회사가 후보 자료에 없습니다: " + ", ".join(sorted(lost)))
+    p, r = rules["portfolio"], rules["rebalance"]
+    rest = {k: w for k, w in held.items() if k != gone and w > 0}
+    units = int(100 * held[gone] + 1e-9)
+    ids = sorted(k for k in by if k != gone and k not in stop_buy and by[k].get("limit", 0) > 0)
+    least = round(100 * p["min_name"])
+    need = held[gone] * by[gone]["yld"]
+    everyone = sorted(set(rest) | set(ids))
+    pull = {i: sum(w * cov[i, k] for k, w in rest.items()) for i in ids}
+    sector0, us0 = {}, 0.0
+    for k, w in rest.items():
+        sector0[by[k]["sector"]] = sector0.get(by[k]["sector"], 0) + w
+        us0 += w if by[k]["country"] == "US" else 0
+
+    def score(n):
+        pen, sector, us = 0.0, dict(sector0), us0
+        for i, k in n.items():
+            c = by[i]
+            have = rest.get(i, 0) + k / 100
+            pen += 1e4 * max(0.0, have - limit(c, rules) - 1e-9) * 100
+            if i not in rest and k < least:
+                pen += 1e4 * (least - k)
+            sector[c["sector"]] = sector.get(c["sector"], 0) + k / 100
+            us += k / 100 if c["country"] == "US" else 0
+        for q in {by[i]["sector"] for i in n}:
+            pen += 1e6 * max(0.0, sector[q] - max(r["refill_sector_max"], sector0.get(q, 0)) - 1e-9)
+        pen += 1e6 * max(0.0, us - max(r["refill_us_max"], us0) - 1e-9)
+        pen += 1000 * (units - sum(n.values()))
+        pen += 500 * max(0.0, need - sum(k * by[i]["yld"] for i, k in n.items()) / 100 - 1e-9)
+        var = sum(2 * k / 100 * pull[i] for i, k in n.items())
+        var += sum(a * b * cov[i, j] for i, a in n.items() for j, b in n.items()) / 1e4
+        return pen + 100 * var
+
+    best, best_n = score({}), {}
+    for t in range(tries if ids and units else 0):
+        rnd = random.Random(9000 + t)
+        n, now = {}, score({})
+        for s in range(steps):
+            m = dict(n)
+            free = units - sum(m.values())
+            if m and (free == 0 or rnd.random() < 0.3):
+                i = rnd.choice(sorted(m))
+                k = rnd.randint(1, m[i])
+                m[i] -= k
+                free += k
+                if not m[i]:
+                    del m[i]
+            if free and rnd.random() < 0.9:
+                j = rnd.choice(ids)
+                m[j] = m.get(j, 0) + rnd.randint(1, free)
+            new = score(m)
+            heat = 20 * (1 - s / steps) ** 2
+            if new <= now or (heat > 1e-6 and rnd.random() < math.exp(max(-50, (now - new) / heat))):
+                n, now = m, new
+                if now < best - 1e-12:
+                    best, best_n = now, dict(n)
+    weights = {k: round(rest.get(k, 0) + best_n.get(k, 0) / 100, 6) for k in everyone if k in rest or k in best_n}
+    got = sum(k * by[i]["yld"] for i, k in best_n.items()) / 100
+    cash = held[gone] - sum(best_n.values()) / 100
+    notes = []
+    if got < need - 1e-9:
+        notes.append(f"한 해 배당이 전체 돈의 {need - got:.2f}%p만큼 줄어듦")
+    if cash > 1e-6:
+        notes.append(f"담을 곳이 없어 {100 * cash:.1f}%를 현금으로 둠")
+    if len(weights) < p["min_names"]:
+        notes.append("회사 수가 최소보다 적음. 처음부터 다시 구성")
+    return {"weights": weights, "cash": round(cash, 6), "bought": {k: v / 100 for k, v in sorted(best_n.items())},
+            "income_change_pp": round(got - need, 4), "notes": notes}
+
+
 def payouts(received):
     """달마다 들어온 배당 목록을 받아 달마다 꺼내 쓸 돈 목록을 돌려준다.
 
@@ -173,11 +247,18 @@ def payouts(received):
     return out
 
 
-def first_year(cash, start):
-    """start달(1~12)에 샀을 때 첫 12개월에 들어오는 돈. cash는 1월~12월 배당.
+def first_year(weights, cands, start):
+    """start달(1~12) 중순에 샀을 때 그달부터 12개월 동안 들어오는 배당(원금 100에 대해).
 
-    산 달과 그다음 달에 들어오는 돈은 받을 사람이 이미 정해졌다고 보고 뺀다."""
-    return sum(cash[(start - 1 + i) % 12] for i in range(2, 12))
+    pay의 셋째 값은 배당락에서 지급까지 걸리는 달 수다. 산 달과 그 전에 배당락이 지난 배당은 받지 못한다."""
+    got = 0.0
+    for c in cands:
+        w = weights.get(c["id"], 0)
+        for m, p, *lag in c["pay"]:
+            wait = (m - start) % 12
+            if wait - (lag[0] if lag else 1) >= 1:
+                got += w * c["yld"] * p
+    return got
 
 
 def report(cands, rules, cov):
@@ -185,7 +266,7 @@ def report(cands, rules, cov):
     ids = sorted(w)
     cash = monthly(w, cands)
     var = sum(w[a] * w[b] * cov[a, b] for a in ids for b in ids)
-    first = [first_year(cash, m) for m in range(1, 13)]
+    first = [first_year(w, cands, m) for m in range(1, 13)]
     return {
         "rules": rules["version"],
         "target_pct": target_yield(rules),
@@ -195,6 +276,7 @@ def report(cands, rules, cov):
         "weights": dict(sorted(w.items(), key=lambda x: (-x[1], x[0]))),
         "received_by_month_per_100": [round(x, 3) for x in cash],
         "first_12_months_per_100": {"worst": round(min(first), 3), "best": round(max(first), 3)},
+        "first_12_months_by_start_month": [round(x, 3) for x in first],
         "monthly_payout_from_year_2_per_100": round(sum(cash) / 12, 3),
     }
 
