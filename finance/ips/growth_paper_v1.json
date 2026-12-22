@@ -1,0 +1,30 @@
+{
+ "id": "GROWTH-2026-001",
+ "version": 1,
+ "date": "2026-12-23",
+ "status": "초안. Jay가 승인하고 locked를 true로 바꾼 뒤 잠금 파일을 만들어야 시작한다",
+ "locked": false,
+ "capital_krw": 100000000,
+ "portfolio": {"SPY": 0.3, "VTI": 0.3, "AGG": 0.2, "BND": 0.2},
+ "start_krw_cash": 0,
+ "comparators": {"C1": {"SPY": 0.6, "AGG": 0.4, "loss_rules": false}, "KRW_CASH": 1.0},
+ "calc": {
+  "vol_cap": 0.15, "vol_weeks": 26, "step_up": 0.25, "step_up_only_below_drawdown": 0.16, "stop_drawdown": 0.25,
+  "band": 0.01, "sweep_idle_cash": true, "cost_per_side": 0.003, "fx_cost_per_side": 0.002, "krw_cash_minus": 0.002
+ },
+ "after_stop": "모두 팔고 원화 현금으로 둔다. 13주 뒤 재개는 쓰지 않는다. 다시 하려면 Jay의 승인과 새 번호",
+ "data": {
+  "prices": {"source": "Yahoo chart API", "interval": "1d"},
+  "fx": {"source": "Yahoo chart API", "symbol": "KRW=X", "interval": "1h", "hour_new_york": 12, "near_hours": 3, "back_days": 4},
+  "base_rate": "한국은행 기준금리. 돌릴 때 사람이 확인해 넣는다"
+ },
+ "limits": {"day_move": 0.2, "adjust_gap": 0.0005, "fx_week": 0.1, "revision_fix": 0.0001, "revision_stop": 0.01, "rate_step": 0.5},
+ "clock": {"zone": "America/New_York", "ready": "금요일 18:00", "deadline": "다음 월요일 09:30"},
+ "holidays": [
+  "2026-01-01", "2026-01-19", "2026-02-16", "2026-04-03", "2026-05-25", "2026-06-19", "2026-07-03", "2026-09-07", "2026-11-26", "2026-12-25",
+  "2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31", "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24",
+  "2028-01-17", "2028-02-21", "2028-04-14", "2028-05-29", "2028-06-19", "2028-07-04", "2028-09-04", "2028-11-23", "2028-12-25"
+ ],
+ "early_closes": ["2026-11-27", "2026-12-24", "2027-11-26", "2028-07-03", "2028-11-24"],
+ "holidays_until": "2028-12-31"
+}
