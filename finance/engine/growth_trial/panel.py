@@ -11,8 +11,8 @@ from finance.engine.growth_trial.rules import SETTINGS
 SYMBOLS = ("VTI", "BND", "SPY", "AGG", "BIL", "EFA", "EEM")
 COLUMNS = {"week_first_day", "week_last_day", "usdkrw_first_day", "usdkrw_last_day", "bok_base_rate_pct",
            "settle_date_first_day", "usdkrw_settle_first_day", "settle_date_last_day", "usdkrw_settle_last_day"} | {
-    f"{s}_{k}" for s in SYMBOLS for k in ("open", "close", "raw_close", "div", "div_first_day")}
-USED = ("SPY", "VTI", "AGG", "BND", "EFA", "EEM")   # BIL은 달러 샤프의 기준으로만 읽는다
+    f"{s}_{k}" for s in SYMBOLS for k in ("open", "close", "raw_close", "div", "div_first_day")} | {"KTB3Y_open", "KTB3Y_close"}
+USED = ("SPY", "VTI", "AGG", "BND", "EFA", "EEM", "KTB3Y")   # KTB3Y만 원화 값이다. BIL은 달러 샤프의 기준으로만 읽는다
 
 
 class DataError(Exception):

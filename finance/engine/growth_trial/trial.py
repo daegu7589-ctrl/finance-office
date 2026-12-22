@@ -1,6 +1,7 @@
 """한 번에 돌리기: 구성안과 C1~C3, 비용·세금 판, 가상 시세, 회사 충격, 구간, 달러, 네 위기를 모아 결과표를 만든다."""
 from __future__ import annotations
 
+import copy
 from math import sqrt
 from statistics import stdev
 
@@ -69,9 +70,41 @@ def shocks(k, m, s=SETTINGS, count=None) -> list[dict]:
     return out
 
 
-def run_all(p: dict, trials: list[float], *, scale: bool, new_trials: int = 0, checker=None, s=SETTINGS, count=None,
-            draws=None) -> dict:
-    """p: panel.load. trials: 앞서 시험한 안들의 연 샤프. scale: 떨어졌을 때 60·40을 줄일지."""
+def signals(runs: dict) -> dict:
+    """신호가 켜진 주 수와 원화 현금의 몫. 신호가 없을 때의 현금은 시가 체결에서 남은 우수리뿐이어야 한다."""
+    out = {}
+    for n, r in runs.items():
+        on = [c for c, y in zip(r["cash_share"][1:], r["signal"][1:]) if y]
+        off = [c for c, y in zip(r["cash_share"][1:], r["signal"][1:]) if not y]
+        out[n] = {"weeks": len(on), "cash_on": sum(on) / len(on) if on else 0.0, "idle_max": max(off, default=0.0)}
+    return out
+
+
+def _moved(m: dict, change: dict) -> dict:
+    """비중을 다른 상품으로 옮긴 구성. change: 옮길 상품 → 받을 상품."""
+    w = {}
+    for a, v in m["weights"].items():
+        w[change.get(a, a)] = w.get(change.get(a, a), 0.0) + v
+    roles = {a: m["roles"].get(a, "core") for a in w}
+    return rules.mix(w, roles, m["price"], m["rules"])
+
+
+def sensitivity(k: dict, mixes: dict, look, s=SETTINGS) -> dict:
+    """여섯 가지만 본다. 본 판에서 찾은 C3 비중을 그대로 쓴다. 합격과 채택에 쓰지 않는다."""
+    z, me = s["sensitivity"], mixes["candidate"]
+    low = copy.deepcopy(s)
+    low["loss_rules"]["volatility"]["cap"] = z["vol_cap"]
+    go = lambda mm, conf=s, **kw: look({n: sim.run(k, m, s=conf, **kw) for n, m in mm.items()})
+    return {"신호·정지선을 모두 끔": go({n: dict(m, rules=False) for n, m in mixes.items()}),
+            f"변동성 상한 {z['vol_cap']:.0%}": go(mixes, low),
+            f"비용 한쪽 {z['cost_per_side']:.1%}": go(mixes, cost=z["cost_per_side"]),
+            "C1을 VTI·BND로": go(dict(mixes, C1=rules.mix(z["c1_as"], rules=False))),
+            "KTB3Y를 BND로": go(dict(mixes, candidate=_moved(me, {"KTB3Y": z["ktb3y_as"]}))),
+            "미국 밖 주식을 VTI로": go(dict(mixes, candidate=_moved(me, {"EFA": z["non_us_as"], "EEM": z["non_us_as"]})))}
+
+
+def run_all(p: dict, trials: list[float], *, new_trials: int = 0, checker=None, s=SETTINGS, count=None, draws=None) -> dict:
+    """p: panel.load. trials: 앞서 시험한 안들의 연 샤프. checker: 독립 검증자의 값."""
     d, start, k = s["data"], s["loss_rules"]["volatility"]["window_weeks"], panel.weeks(p, s)
     me = rules.candidate(s)
     rules.check_submission(me, s=s)
@@ -83,10 +116,12 @@ def run_all(p: dict, trials: list[float], *, scale: bool, new_trials: int = 0, c
     c3 = find_c3(k, _vol(runs["candidate"]["navs"]), _vol(runs["C2"]["navs"]), s)
     mixes["C3"] = c3.pop("mix")
     runs["C3"] = sim.run(k, mixes["C3"], s=s, detail=True)
-    look = lambda rr: {n: stats.measure(r["navs"], base, split) for n, r in rr.items()}
+    look = lambda rr: {n: stats.measure(r["navs"], base, split, r["navs_before_exit"]) for n, r in rr.items()}
     main = look(runs)
-    cost = look({n: sim.run(k, m, s=s, cost=s["passing"]["P4"]["cost_per_side"]) for n, m in mixes.items()})
+    high = s["passing"]["P4"]["cost_per_side"]   # P4의 세 판. C3는 본 판에서 찾은 비중 그대로다
+    cost = look({n: sim.run(k, m, s=s, cost=high) for n, m in mixes.items()})
     taxed = look({n: sim.run(k, m, s=s, tax=tax.Book(p, s)) for n, m in mixes.items()})
+    both = look({n: sim.run(k, m, s=s, cost=high, tax=tax.Book(p, s)) for n, m in mixes.items()})
     won = {n: r["navs"] for n, r in runs.items()}
     usd = {n: paths.in_usd(v, k, start) for n, v in won.items()}
     dollar = {n: stats.measure(v, bil, split) for n, v in usd.items()}
@@ -94,11 +129,9 @@ def run_all(p: dict, trials: list[float], *, scale: bool, new_trials: int = 0, c
     # 가. 지수 몫: 회사 자리를 빼고 나머지를 100%로 키운 것. 떼어 보기만 한다
     core = {a: w for a, w in me["weights"].items() if me["roles"][a] != "satellite"}
     alone = rules.mix({a: w / sum(core.values()) for a, w in core.items()}, me["roles"])
-    test = {"candidate": me, "C1": mixes["C1"]}
-    if scale and c3["scale"] < 100:
-        test["줄인 60·40"] = rules.scaled(c3["scale"], rules=False)
+    test = {"candidate": me, "C2": mixes["C2"], "네 상품": rules.fallback(s)}
     rows = shocks(k, me, s, count)
-    x = {"main": main, "cost": cost, "tax": taxed, "usd": dollar, "c3": c3, "c3_gap": c3["gap"], "checker": checker,
+    x = {"main": main, "cost": cost, "tax": taxed, "cost_tax": both, "usd": dollar, "c3": c3, "c3_gap": c3["gap"], "checker": checker,
          "p2": virtual(k, test, s, count), "shock": rows, "shock_ok": judge.shock_ok(rows, s),
          "chance": stats.chance(won["candidate"], base, [v / sqrt(52) for v in trials],
                                 s["passing"]["P5"]["trials_before"] + new_trials),
@@ -108,18 +141,17 @@ def run_all(p: dict, trials: list[float], *, scale: bool, new_trials: int = 0, c
          "cells_usd": judge.cells(dollar["candidate"], rest(dollar),
                                   stats.intervals(usd["candidate"], rest(usd), bil, s, draws), s),
          "runs": {n: {a: r[a] for a in ("halts", "stuck_weeks", "fees", "fx_fees")} for n, r in runs.items()},
-         "daily_krw_dd": None}
+         "signals": signals(runs), "sensitivity": sensitivity(k, mixes, look, s)}
     x["gates"] = judge.gates(x, s)
-    return finish(x, scale, s)
+    return finish(x, s)
 
 
-def finish(x: dict, scale: bool, s=SETTINGS) -> dict:
+def finish(x: dict, s=SETTINGS) -> dict:
     word = judge.verdict(x["gates"])
-    x.update(verdict=word, headline=judge.headline(x, word, s),
-             **{"raise": judge.raise_what(word, scale, (x.get("c3") or {}).get("scale", 100), x.get("shock_ok"), s)})
+    x.update(verdict=word, headline=judge.headline(x, word, s), **{"raise": judge.raise_what(word, x.get("shock_ok"), s)})
     return x
 
 
-def missing(why: str, scale: bool, s=SETTINGS) -> dict:
+def missing(why: str, s=SETTINGS) -> dict:
     """자료가 비면 기간을 줄이지 않고 「보류」로 끝낸다."""
-    return finish({"why": why, "gates": judge.gates({}, s)}, scale, s)
+    return finish({"why": why, "gates": judge.gates({}, s)}, s)

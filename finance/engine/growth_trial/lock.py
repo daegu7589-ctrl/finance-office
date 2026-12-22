@@ -48,7 +48,7 @@ def agree(files: dict, s=SETTINGS) -> dict:
 
 
 def check(files: dict, lock_path, s=SETTINGS) -> dict:
-    """하나라도 다르면 Locked. 맞으면 잠금 내용과 떨어졌을 때 줄일지를 돌려준다."""
+    """하나라도 다르면 Locked. 맞으면 잠금 내용을 돌려준다."""
     if not lock_path or not os.path.isfile(lock_path):
         raise Locked("잠금 파일이 없다. 실제 시세로는 돌리지 않는다")
     lock = _read(lock_path)
@@ -64,7 +64,7 @@ def check(files: dict, lock_path, s=SETTINGS) -> dict:
         found = agree(files, s)
     except rules.RuleError as e:
         raise Locked(str(e)) from e
-    return dict(lock, scaled_down=found["scaled_down"])
+    return dict(lock, checked_text=found["checked_text"])
 
 
 def open_locked(files: dict, lock_path, s=SETTINGS):

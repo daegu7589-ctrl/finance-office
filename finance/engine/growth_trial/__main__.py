@@ -24,10 +24,9 @@ def main(argv=None) -> int:
     for k in lock.KEYS:
         a.add_argument(f"--{k.replace('_', '-')}", help=f"{k} 파일")
     a.add_argument("--lock", help="잠금 파일")
-    a.add_argument("--checker", help="독립 검증자의 값 json(P6). 없으면 P6은 못 잼")
+    a.add_argument("--checker", help="독립 검증자의 값 json(P6). run에 꼭 필요하다")
     a.add_argument("--out", help="결과를 둘 새 파일 이름(.json과 .md)")
     a.add_argument("--paths", type=int, help="demo에서만: 가상 시세 수를 줄인다")
-    a.add_argument("--scaled-down", action="store_true", help="demo에서만: 떨어지면 줄인 60·40")
     x = a.parse_args(argv)
     files = {k: getattr(x, k) for k in lock.KEYS}
     if x.cmd != "demo" and not all(files.values()):
@@ -39,7 +38,7 @@ def main(argv=None) -> int:
             print(json.dumps(lock.hashes(files), indent=1))
         elif x.cmd == "demo":
             t = time.time()
-            r = trial.run_all(panel.parse(synth.table(seed=3)), synth.TRIALS, scale=x.scaled_down, count=x.paths)
+            r = trial.run_all(panel.parse(synth.table(seed=3)), synth.TRIALS, count=x.paths)
             print("지어낸 시세로 만든 숫자다. 아무 뜻이 없다.\n" + judge.report(r) + f"걸린 시간 {time.time() - t:.0f}초")
         else:
             return _run(x, files, a)
@@ -55,18 +54,18 @@ def _run(x, files, a) -> int:
         a.error("--out이 필요하다")
     if any(os.path.exists(x.out + e) for e in (".json", ".md")):
         raise lock.Locked("결과 파일이 이미 있다. 한 번만 돌린다")
-    checker = None
-    if x.checker:
-        with open(x.checker, encoding="utf-8") as f:
-            checker = json.load(f)
+    if not x.checker:   # 한 번만 돌리므로 검증자의 값이 먼저 있어야 한다
+        raise lock.Locked("독립 검증자의 값(--checker)이 없다")
+    with open(x.checker, encoding="utf-8") as f:
+        checker = json.load(f)
     with open(files["trials"], encoding="utf-8") as f:
         trials = json.load(f)["sharpes"]
     try:
         held, p = lock.open_locked(files, x.lock)
-        r = trial.run_all(p, trials, scale=held["scaled_down"], new_trials=held["new_trials"], checker=checker)
+        r = trial.run_all(p, trials, new_trials=held["new_trials"], checker=checker)
     except panel.MissingData as e:
-        r = trial.missing(str(e), lock.check(files, x.lock)["scaled_down"])
-    r["lock_sha256"] = panel.sha256(x.lock)
+        r = trial.missing(str(e))
+    r["lock_sha256"], r["checker_sha256"] = panel.sha256(x.lock), panel.sha256(x.checker)
     with open(x.out + ".json", "x", encoding="utf-8") as f:
         json.dump(r, f, ensure_ascii=False, indent=1)
     with open(x.out + ".md", "x", encoding="utf-8") as f:

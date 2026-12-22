@@ -26,6 +26,7 @@ def _settle(d: date) -> date:
 def table(seed=1, n=1028, crash=(), flat=False) -> str:
     """crash: (첫 주, 끝 주, 주마다 더할 시장 로그 수익)들. flat: 흔들림 없이 모두 그대로."""
     rng, rows, still = random.Random(seed), [], 0.0 if flat else 1.0
+    own_rng, ktb = random.Random(seed + 10 ** 6), 100.0   # 국채는 난수를 따로 써서 다른 열을 바꾸지 않는다
     adj, raw, fx, rate = {s: 50.0 for s in SYMBOLS}, {s: 60.0 for s in SYMBOLS}, 1000.0, 3.0
     for i in range(n):
         last = date(2007, 4, 13) + timedelta(weeks=i)
@@ -49,6 +50,9 @@ def table(seed=1, n=1028, crash=(), flat=False) -> str:
             adj[s], raw[s] = adj[s] * g * d, c
             if s == "BIL" and i < 7:
                 r |= {k: "" for k in r if k.startswith("BIL_")}
+        k0 = ktb * exp(still * own_rng.gauss(0, .0006))
+        ktb = k0 * exp(still * (.0006 + own_rng.gauss(0, .002)))
+        r |= {"KTB3Y_open": k0, "KTB3Y_close": ktb}
         fx = f1
         rows.append(r)
     out = io.StringIO()

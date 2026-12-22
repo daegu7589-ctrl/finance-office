@@ -1,4 +1,4 @@
-"""자산증식 과거 시험 엔진 E1~E13의 「다 됐다고 볼 조건」. 시세는 모두 지어낸 것이다(synth)."""
+"""자산증식 과거 시험 엔진 규칙 4판의 「다 됐다고 볼 조건」. 시세는 모두 지어낸 것이다(synth)."""
 import copy, csv, io, json, os, random, tempfile, unittest
 from contextlib import redirect_stderr, redirect_stdout
 from math import exp, log, sqrt
@@ -28,7 +28,7 @@ def set_all(k, t, v):
 
 class E1Data(unittest.TestCase):
     def test_shape_and_warmup(self):
-        self.assertEqual((len(P["week_last_day"]), len(P)), (1028, 44))
+        self.assertEqual((len(P["week_last_day"]), len(P)), (1028, 46))
         self.assertEqual(P["week_last_day"][26], "2007-10-12")          # 준비 기간은 26개의 주간 변화
         self.assertEqual(P["week_last_day"].index("2018-01-05") - 26, 534)
         self.assertEqual(len(K["dates"]) - 27, 1001)
@@ -73,6 +73,26 @@ class E2Money(unittest.TestCase):
         self.assertAlmostEqual(cash, 0.0, places=6)
         self.assertAlmostEqual(fx, 0.0, places=6)
 
+    def test_example_9_dollar_to_krw_bond(self):
+        """달러 상품을 팔아 원화 상품을 산다. 환전 비용은 달러를 판 돈에만 붙는다."""
+        o = sim.plan([7e5, 3e5], 0.0, 1e6, [5e5, 5e5], [.01, .01], .003)
+        done, cash, fee, fx = sim.trade([7e5, 3e5], o, 0.0, .003, .002, krw=[False, True])
+        for a, b in ((done[0], -200000), (done[1], 198405.98), (fx, 398.80), (cash, 0), (fee, 1195.22)):
+            self.assertAlmostEqual(a, b, delta=.006)
+        *_, none = sim.trade([0, 0], [0, 5e5], 1e6, .003, .002, krw=[False, True])
+        self.assertEqual(none, 0)
+
+    def test_krw_bond_ignores_fx(self):
+        k = flat()
+        m = rules.mix({"KTB3Y": .5, "SPY": .5}, rules=False)
+        k["fx_day"][40], k["fx_gap"][50] = .9, 1.2
+        r = sim.run(k, m, detail=True)
+        self.assertAlmostEqual(r["end"]["hold"]["SPY"] / r["end"]["hold"]["KTB3Y"], .9 * 1.2, places=9)
+        k = flat()
+        k["day"]["KTB3Y"][40] = .8
+        r = sim.run(k, m)["navs"]
+        self.assertAlmostEqual(r[14] / r[13], .9, places=9)
+
     def test_example_6_interest(self):
         p = dict(P, bok_base_rate_pct=[3.0] * 1028)
         i = panel.weeks(p)["cash"][5] * 1e6
@@ -94,8 +114,9 @@ class E2Money(unittest.TestCase):
         for _ in range(2000):
             h = [rng.random() for _ in range(3)]
             o = [rng.uniform(-x, 1) for x in h]
+            krw, cut = [rng.random() < .4 for _ in h], [rng.choice((0, .03)) for _ in h]
             due = rng.choice((0, rng.random() * .9 * sum(h)))
-            done, cash, *_ = sim.trade(h, o, rng.random() * .3, 0.003, 0.002, due)
+            done, cash, *_ = sim.trade(h, o, rng.random() * .3, 0.003, 0.002, due, krw, cut)
             self.assertGreater(cash, -1e-9)
             self.assertTrue(all(a + b > -1e-9 for a, b in zip(h, done)))
 
@@ -104,7 +125,9 @@ def slow(p, m, cost=0.003, rules_on=True):
     """견줄 계산. 주수와 달러 시세, 통계 함수로 글을 다시 옮긴 것이라 sim.run과 식을 나누지 않는다."""
     d, fx0, fx1 = p["week_last_day"], p["usdkrw_first_day"], p["usdkrw_last_day"]
     src = {a: m["price"].get(a, a) for a in m["weights"] if m["roles"][a] != "cash"}
-    close, open_ = (lambda a, t: p[f"{src[a]}_close"][t]), (lambda a, t: p[f"{src[a]}_open"][t])
+    won = lambda a: src[a] == "KTB3Y"      # 원화 상품은 환율로 나눈 값을 달러 값처럼 쓴다
+    close = lambda a, t: p[f"{src[a]}_close"][t] / (fx1[t] if won(a) else 1)
+    open_ = lambda a, t: p[f"{src[a]}_open"][t] / (fx0[t] if won(a) else 1)
     i_ = lambda t: (1 + max(0, p["bok_base_rate_pct"][t - 1] - 0.2) / 100) ** (1 / 52) - 1
     w, r = m["weights"], [None]
     for t in range(1, len(d)):
@@ -113,12 +136,16 @@ def slow(p, m, cost=0.003, rules_on=True):
     q, cash, navs, peak, A, B, stop_at, todo = dict.fromkeys(src, 0.0), 1.0, [1.0], 1.0, 1.0, 1.0, None, {}
     for t in range(26, len(d)):
         if t > 26:
-            ps = (1 - cost) * sum(-n * open_(a, t) * fx0[t] for a, n in todo.items() if n < 0)
-            pb = (1 + cost) * sum(n * open_(a, t) * fx0[t] for a, n in todo.items() if n > 0)
-            f = min(1, (cash / 1.002 + ps) / pb) if pb else 1
+            get = lambda f, home: sum(((1 - cost) * n if n < 0 else (1 + cost) * f * n) * open_(a, t) * fx0[t]
+                                      for a, n in todo.items() if won(a) == home)
+            need = lambda f: get(f, True) + get(f, False) + .002 * abs(get(f, False))
+            lo, hi = 0.0, 1.0                              # 살 수 있는 가장 큰 배율을 반씩 좁혀 찾는다
+            for _ in range(60):
+                lo, hi = ((lo + hi) / 2, hi) if need((lo + hi) / 2) <= cash else (lo, (lo + hi) / 2)
+            f = 1.0 if need(1.0) <= cash else lo
+            cash -= need(f)
             for a, n in todo.items():
                 q[a] += n * f if n > 0 else n
-            cash -= f * pb - ps + 0.002 * abs(f * pb - ps)
             cash *= 1 + i_(t)
             navs.append(sum(n * close(a, t) * fx1[t] for a, n in q.items()) + cash)
             todo = {}
@@ -147,6 +174,14 @@ def slow(p, m, cost=0.003, rules_on=True):
             need = (1 + cost) * sum(n * close(a, t) * fx1[t] for a, n in todo.items() if n > 0)
             have = cash + (1 - cost) * sum(-n * close(a, t) * fx1[t] for a, n in todo.items() if n < 0)
             todo = {a: n * min(1, have / need) if n > 0 else n for a, n in todo.items()}
+            if need < have:                                # 띠 때문에 남은 현금 쓸기
+                size = {a: 0 if stop_at == t else w[a] * A * (B if m["roles"][a] == "satellite" else 1) for a in src}
+                lack = {a: max(0, size[a] * nav - (q[a] + todo.get(a, 0)) * close(a, t) * fx1[t]) for a in src}
+                idle = have - need - nav * (1 - sum(size.values()))
+                if idle > 1e-12 * nav and sum(lack.values()) > 0:
+                    g = min(1, idle / (1 + cost) / sum(lack.values()))
+                    for a in src:
+                        todo[a] = todo.get(a, 0) + g * lack[a] / close(a, t) / fx1[t]
     return navs
 
 
@@ -154,7 +189,7 @@ class E3Engine(unittest.TestCase):
     def test_first_order_and_fill(self):
         a = sim.run(K, ME, detail=True)["log"][0]
         self.assertEqual((a["decided"], a["filled"]), ("2007-10-12", "2007-10-15"))
-        self.assertEqual(len(a["orders"]), 5)
+        self.assertEqual(len(a["orders"]), 6)
 
     def test_matches_second_calculation(self):
         seen = 0
@@ -237,6 +272,54 @@ class E5Bands(unittest.TestCase):
         self.assertEqual(r["stuck_weeks"], 200 - 66)
 
 
+class NoIdleCash(unittest.TestCase):
+    """원화 현금은 신호·절반선·정지선 때만 생긴다."""
+    ALL = {"구성안": ME, "C2": rules.comparator("C2"), "네 상품": rules.fallback()}
+
+    def test_zero_without_signal(self):
+        for name, m in self.ALL.items():
+            self.assertNotIn("KRW_CASH", m["weights"])
+            k = flat(200, month=range(28, 200, 4))         # 상품끼리만 벌어지게 하되 흔들림은 상한 아래
+            for t in range(28, 199, 3):
+                k["day"]["SPY"][t] = k["day"]["VTI"][t] = 1.012
+                k["day"]["AGG"][t] = .997
+            r = sim.run(k, m)
+            self.assertFalse(any(r["signal"]), name)
+            self.assertLess(max(r["cash_share"][1:]), 1e-9, name)
+            self.assertGreaterEqual(min(r["cash_share"]), -1e-12)
+
+    def test_only_opening_slack_on_moving_prices(self):
+        """시가가 주말 종가보다 싸면 정한 수량을 사고 우수리가 남는다. 그 밖에는 0이다."""
+        for seed in (3, 5, 6):
+            k = panel.weeks(panel.parse(synth.table(seed=seed)))
+            for name, m in self.ALL.items():
+                x = trial.signals({name: sim.run(k, m)})[name]
+                self.assertLess(x["idle_max"], .01, name)
+
+    def test_sweep_matters(self):
+        s = copy.deepcopy(S)
+        s["loss_rules"]["sweep_idle_cash"] = False
+        self.assertGreater(trial.signals({"x": sim.run(K, ME, s=s)})["x"]["idle_max"],
+                           trial.signals({"x": sim.run(K, ME)})["x"]["idle_max"])
+
+    def test_signal_makes_cash_and_it_goes_away(self):
+        k = flat(200, month=range(28, 200, 4))
+        for t in range(40, 60):
+            set_all(k, t, exp(.03 * (-1) ** t))
+        r = sim.run(k, ME)
+        on = [c for c, y in zip(r["cash_share"], r["signal"]) if y]
+        self.assertGreater(max(on), .1)
+        self.assertLess(r["cash_share"][-1], 1e-9)
+        self.assertFalse(r["signal"][-1])
+
+    def test_start_cash_is_refused(self):
+        s = copy.deepcopy(S)
+        s["subjects"]["portfolio"].pop("KTB3Y"), s["subjects"]["roles"].pop("KTB3Y")
+        s["subjects"]["portfolio"]["KRW_CASH"], s["subjects"]["roles"]["KRW_CASH"] = .225, "cash"
+        with self.assertRaises(rules.RuleError):
+            rules.candidate(s)
+
+
 class E6Limits(unittest.TestCase):
     def test_off_keeps_mix_on_changes_it(self):
         c2 = rules.comparator("C2")
@@ -249,7 +332,7 @@ class E6Limits(unittest.TestCase):
 
     def test_submission(self):
         r = rules.check_submission(ME)
-        self.assertEqual((r["max_item"], r["unknown"]), (.27, ["EEM"]))
+        self.assertEqual((r["max_item"], r["unknown"], r["worst_company"]), (.27, [], "Apple"))
         self.assertLessEqual(r["worst_share"], .1 + 1e-12)
         bad = dict(ME, weights=dict(ME["weights"], VTI=.31, EFA=.14))
         with self.assertRaises(rules.RuleError):
@@ -349,8 +432,9 @@ class E9Tax(unittest.TestCase):
     def test_book_adds_up(self):
         """주식 100%를 사서 끝까지 든다. 매주 셈을 따로 해서 견준다."""
         m = rules.mix({"SPY": 1.0}, rules=False)
-        book = tax.Book(P)
-        r = sim.run(K, m, tax=book)
+        book, s = tax.Book(P), copy.deepcopy(S)
+        s["loss_rules"]["sweep_idle_cash"] = False      # 첫 매수 뒤 더 사지 않게 해 한 번 산 것만 센다
+        r = sim.run(K, m, tax=book, s=s)
         usd = 1 / 1.002 / 1.003 / P["usdkrw_first_day"][27]
         # 주문은 주말에 1.003으로 한 번 줄고 시가가 올랐을 때만 다시 준다
         order = 1 / 1.003 * K["gap"]["SPY"][27] * K["fx_gap"][27] / P["usdkrw_first_day"][27]
@@ -383,6 +467,40 @@ class E9Tax(unittest.TestCase):
         book.gains = {"2010": 1.0, "2011": 2.0, "2012": 4.0}
         self.assertEqual((book.bill(t - 1), book.bill(t), book.bill(t)), (0.0, .22 * 3, 0.0))
 
+    def test_example_7_may_payment(self):
+        done, cash, *_ = sim.trade([6e5, 4e5], [0.0, 0.0], 1e4, .003, .002, due=1.1e5, krw=[False, True])
+        self.assertAlmostEqual(done[0], -60252.85, delta=.006)
+        self.assertAlmostEqual(done[1], -40168.56, delta=.006)
+        self.assertAlmostEqual(cash, 0, places=6)
+
+    def test_example_8_krw_bond(self):
+        b = tax.Book(P)
+        b.begin(["KTB3Y"], 26, [True])
+        b.trades(27, [0.0], [1e6], .003)
+        self.assertEqual(b.b[0].won, 1e6)                          # 매매 비용은 취득가에 넣지 않는다
+        cut = b.withheld([1.05e6])
+        done, cash, fee, fx = sim.trade([1.05e6], [-5.25e5], 0.0, .003, .002, krw=[True], withheld=cut)
+        b.trades(30, [1.05e6], done, .003)
+        self.assertAlmostEqual(cash, 519575, places=4)             # 525,000 - 1,575 - 3,850
+        self.assertEqual(fx, 0)
+        self.assertAlmostEqual(b.b[0].won, 5e5, places=4)
+        t = next(i for i, d in enumerate(P["week_last_day"]) if d[:4] == "2008") - 1
+        self.assertEqual(b.dividends(t - 1, [5.25e5], 0.0)[0], [5.25e5])
+        self.assertAlmostEqual(b.dividends(t, [5.25e5], 0.0)[0][0], 521150, places=4)
+        self.assertAlmostEqual(b.b[0].won, 521150, places=4)
+        self.assertAlmostEqual(b.krw_tax, 7700, places=4)
+        self.assertEqual(b.withheld([5e5]), [0.0])                 # 손실이면 떼지 않고, 다른 이득과 합치지도 않는다
+        self.assertEqual((b.gains, b.finish([5e5], True)), ({}, 0.0))
+
+    def test_exit_tax_not_in_deviation(self):
+        r = sim.run(K, rules.comparator("C1"), tax=tax.Book(P))
+        self.assertEqual(r["navs"][:-1], r["navs_before_exit"][:-1])
+        self.assertLess(r["navs"][-1], r["navs_before_exit"][-1])
+        base = K["cash"][27:]
+        a, b = stats.rets(r["navs"]), stats.rets(r["navs_before_exit"])
+        want = mean([x - y for x, y in zip(a, base)]) / stdev([x - y for x, y in zip(b, base)]) * sqrt(52)
+        self.assertAlmostEqual(stats.measure(r["navs"], base, 534, r["navs_before_exit"])["sharpe"], want)
+
     def test_tax_bigger_than_cash_sells_risky(self):
         done, cash, *_ = sim.trade([.6, .4], [0.0, .05], .01, .003, .002, due=.11)
         self.assertAlmostEqual(cash, 0, places=12)
@@ -398,7 +516,7 @@ class E10Shock(unittest.TestCase):
             for k in paths.make(smp, paths.PLAIN, range(7000, 7200), shock=(.111, miss)):
                 got += [log(x) for x in k["extra"]["CO_SLOT"][1:]]
             self.assertAlmostEqual(stdev(got) * sqrt(52), .111, delta=.005)
-            self.assertAlmostEqual(mean(got) * 52, log(1 + miss), delta=.006)
+            self.assertAlmostEqual(mean(got) * 52, log(1 + miss) - .111 ** 2 / 2, delta=.006)
         k = next(paths.make(smp, paths.PLAIN, [7000], shock=(.111, 0)))
         plain = {x: v for x, v in k.items() if x != "extra"}
         self.assertEqual(k["gap"], next(paths.make(smp, paths.PLAIN, [7000]))["gap"])
@@ -461,10 +579,11 @@ def look(cagr, sharpe, dd, up=0.0):
 def sheet(**change):
     """모두 넘는 지어낸 결과."""
     table = lambda: {"candidate": look(.08, .60, .18), **{c: look(.07, .50, .20) for c in judge.RIVALS}}
-    x = {"main": table(), "cost": table(), "tax": table(), "c3_gap": .001, "c3": {"scale": 81}, "chance": {"probability": .97},
-         "p2": {v: {"candidate": {"share": .96}, "C1": {"share": .97}} for v in ("P2a", "P2b")}, "shock_ok": True}
+    x = {"main": table(), "cost": table(), "tax": table(), "cost_tax": table(), "c3_gap": .001, "c3": {"scale": 81}, "chance": {"probability": .97},
+         "p2": {v: {"candidate": {"share": .96}, "C2": {"share": .97}} for v in ("P2a", "P2b")}, "shock_ok": True}
     x["checker"] = {k: {"cagr": v["cagr"], "max_dd": v["max_dd"], "sharpe": v["sharpe"], "after_tax_cagr": v["cagr"]}
                     for k, v in x["main"].items()}
+    x["checker"]["gates"] = dict.fromkeys(("P1", "P2", "P3", "P4", "P5"), True)
     x.update(change)
     x["gates"] = judge.gates(x)
     return x
@@ -475,11 +594,11 @@ class E12Verdict(unittest.TestCase):
         return judge.verdict(judge.gates(x))
 
     def test_pass(self):
-        x = trial.finish(sheet(), False)
+        x = trial.finish(sheet())
         self.assertEqual((x["verdict"], x["raise"]["what"], x["raise"]["real_money"]), ("합격", "구성안", "낼 수 있음"))
-        self.assertIn("1.00%p 더 벌었다", x["headline"][0])
+        self.assertIn("C1보다 해마다 1.00%p 더", x["headline"][0])
         self.assertNotIn("60·40", x["headline"][0])
-        self.assertIn("내지 않음", trial.finish(sheet(shock_ok=False), False)["raise"]["real_money"])
+        self.assertIn("내지 않음", trial.finish(sheet(shock_ok=False))["raise"]["real_money"])
 
     def test_each_gate_can_fail(self):
         def broken(run, who, **kw):
@@ -499,29 +618,50 @@ class E12Verdict(unittest.TestCase):
         v = copy.deepcopy(sheet()["checker"])
         v["candidate"]["cagr"] += .0006
         self.assertIs(judge.gates(sheet(checker=v))["P6"], False)
+        v = copy.deepcopy(sheet()["checker"])
+        v["C3"]["max_dd"] += .0011                                  # 상대 셋의 숫자도 맞아야 한다
+        self.assertIs(judge.gates(sheet(checker=v))["P6"], False)
+
+    def test_all_three_cost_and_tax_runs(self):
+        for run in ("cost", "tax", "cost_tax"):
+            for who in judge.RIVALS:
+                t = copy.deepcopy(sheet()[run])
+                t[who]["sharpe"] = .60                              # 같으면 못 넘는다
+                self.assertIs(judge.gates(sheet(**{run: t}))["P4"], False, (run, who))
+        self.assertIsNone(judge.gates(sheet(cost_tax=None))["P4"])
+
+    def test_fail_beats_unmeasured_and_verdicts_must_agree(self):
+        t = copy.deepcopy(sheet()["main"])
+        t["C2"]["sharpe"] = .58
+        self.assertEqual(self.word(sheet(main=t, checker=None, p2={})), "불합격")
+        for gate in ("P1", "P3", "P5"):                             # 숫자가 폭 안에서 맞아도 검증자가 불합격이면 불합격
+            v = copy.deepcopy(sheet()["checker"])
+            v["gates"][gate] = False
+            self.assertEqual(self.word(sheet(checker=v)), "불합격")
+        v = copy.deepcopy(sheet()["checker"])
+        del v["gates"]["P4"]
+        self.assertEqual(self.word(sheet(checker=v)), "보류")
 
     def test_hold(self):
         for x in (sheet(checker=None), sheet(c3_gap=.011), sheet(p2={}), sheet(tax=None)):
             self.assertEqual(self.word(x), "보류")
         self.assertEqual(self.word(sheet(c3_gap=.009)), "합격")
-        x = trial.missing("2008년 값이 없다", False)
+        x = trial.missing("2008년 값이 없다")
         self.assertEqual((x["verdict"], x["raise"]["what"], x["raise"]["days_to_fill"]), ("보류", "올리지 않음", 60))
         self.assertIn("2008년", judge.report(x))
 
     def test_sixty_forty_breach_is_first(self):
-        p2 = {v: {"candidate": {"share": .97}, "C1": {"share": s}} for v, s in (("P2a", .967), ("P2b", .868))}
-        x = trial.finish(sheet(p2=p2), False)
-        self.assertIn("60·40이 손실 한도를 넘는다: P2b 13.2%(한도 5%)", x["headline"][0])
+        p2 = {v: {"candidate": {"share": .97}, "C2": {"share": s}} for v, s in (("P2a", .967), ("P2b", .89))}
+        x = trial.finish(sheet(p2=p2))
+        self.assertIn("60·40이 손실 한도를 넘는다: P2b 11.0%(한도 5%)", x["headline"][0])
         self.assertNotIn("P2a", x["headline"][0])
 
-    def test_on_fail_choice(self):
-        x = sheet(chance={"probability": .1})
-        plain, less = trial.finish(dict(x), False)["raise"], trial.finish(dict(x), True)["raise"]
-        self.assertEqual(plain["weights"], {"SPY": .3, "VTI": .3, "AGG": .2, "BND": .2})
-        self.assertAlmostEqual(less["weights"]["SPY"], .243)
-        self.assertAlmostEqual(less["weights"]["KRW_CASH"], .19)
-        self.assertAlmostEqual(sum(less["weights"].values()), 1)
-        self.assertEqual(judge.raise_what("불합격", True, 100, None)["what"], "단순한 60·40")
+    def test_on_fail(self):
+        x = trial.finish(sheet(chance={"probability": .1}))["raise"]
+        self.assertEqual(x["weights"], {"SPY": .3, "VTI": .3, "AGG": .2, "BND": .2})
+        self.assertEqual((x["start_krw_cash"], x["vol_cap"], x["stop"]), (0, .15, -.25))
+        m = rules.fallback()
+        self.assertTrue(m["rules"] and "KRW_CASH" not in m["weights"])
 
     def test_cells(self):
         me, r = look(.08, .6, .18), {"C1": look(.0769, .56, .2001), "C2": look(.0831, .66, .159), "C3": look(.07, .5, .19, up=.2)}
@@ -534,14 +674,28 @@ class E12Verdict(unittest.TestCase):
         self.assertEqual(c["C1"]["낙폭"]["ci"], [.01, .05])
 
     def test_whole_run_on_made_up_prices(self):
-        x = trial.run_all(P, synth.TRIALS, scale=True, count=2, draws=50)
+        x = trial.run_all(P, synth.TRIALS, count=2, draws=50)
         self.assertEqual((len(x["cells"]), len(x["cells_usd"]), len(x["windows"]), len(x["p2"])), (3, 3, 4, 7))
         self.assertIs(x["gates"]["P6"], None)
-        self.assertEqual(x["chance"]["trials"], 65)
+        self.assertEqual(x["chance"]["trials"], 86)
         self.assertIsNone(x["windows"][3]["krw_fx_shock"])
         text = judge.report(x)
-        self.assertTrue(text.startswith(x["headline"][0]) and "C1보다 원화로" in x["headline"][0] and "묶인 주 수" in text)
+        self.assertTrue(text.startswith(x["headline"][0]) and "C1보다 해마다" in x["headline"][0] and "묶인 주 수" in text)
+        self.assertIn("금리로 만든 값", x["headline"][3])
+        self.assertEqual(len(x["sensitivity"]), 6)
+        self.assertEqual(set(x["signals"]), {"candidate", *judge.RIVALS})
         json.dumps(x, ensure_ascii=False)
+
+    def test_sensitivity_changes_only_what_it_says(self):
+        mixes = {"candidate": ME, "C1": rules.comparator("C1"), "C2": rules.comparator("C2"), "C3": rules.scaled(82)}
+        seen = []
+        trial.sensitivity(K, mixes, lambda rr: seen.append({n: r["end"]["hold"] for n, r in rr.items()}))
+        off, cap, cheap, c1, bnd, usa = seen
+        self.assertEqual(set(c1["C1"]), {"VTI", "BND"})
+        self.assertEqual((c1["C2"], c1["C3"]), (bnd["C2"], bnd["C3"]))
+        self.assertNotIn("KTB3Y", bnd["candidate"])
+        self.assertEqual(set(usa["candidate"]), {"VTI", "CO_SLOT", "AGG", "KTB3Y"})
+        self.assertEqual(off["C1"], off["C2"])      # 규칙을 끄면 C2가 C1과 같아진다
 
 
 def leaves(x, at=()):
@@ -560,12 +714,11 @@ class E13Lock(unittest.TestCase):
         self.put("data", TEXT)
         self.s["data"]["sha256"] = panel.sha256(self.files["data"])
         self.doc = dict(copy.deepcopy(self.s), locked=True)
-        self.doc["on_fail"]["scaled_down"] = False
-        self.text = "\n".join(rules.snippets(self.s)) + "\n줄인 안은 쓰지 않는다"
+        self.text = "\n".join(rules.snippets(self.s))
         self.put("rules_md", self.text)
         self.put("rules_json", self.doc)
         self.put("selected", {"weights": {k: v * 100 for k, v in x["portfolio"].items()}, "role": x["roles"],
-                              "price_source": x["price_source"]})
+                              "price_source": x["price_source"], "start_krw_cash": 0})
         self.put("trials", {"sharpes": synth.TRIALS})
 
     def put(self, name, x):
@@ -584,7 +737,7 @@ class E13Lock(unittest.TestCase):
             lock.open_locked(self.files, self.lock, self.s)
         self.seal()
         held, p = lock.open_locked(self.files, self.lock, self.s)
-        self.assertEqual((held["scaled_down"], len(p["week_last_day"])), (False, 1028))
+        self.assertEqual(len(p["week_last_day"]), 1028)
         for k in lock.KEYS:
             old = self.get(self.files[k])
             self.put(k, old + "\n")
@@ -617,7 +770,7 @@ class E13Lock(unittest.TestCase):
             n += 1
         self.assertGreater(n, 60)
         for x in rules.snippets(self.s):         # 글의 숫자
-            i = next((j for j, ch in enumerate(x) if ch.isdigit()), None)
+            i = next((j for j, ch in enumerate(x) if ch.isdecimal()), None)
             if i is not None:
                 bad = x[:i] + str((int(x[i]) + 1) % 10) + x[i + 1:]
                 with self.assertRaises(rules.RuleError, msg=x):
@@ -627,15 +780,33 @@ class E13Lock(unittest.TestCase):
         with self.assertRaises(rules.RuleError):
             rules.compare(self.text, self.doc, s=s)
 
-    def test_scaled_down_must_match_text(self):
+    def test_words_and_extra_keys_stop(self):
+        for x in rules.PHRASES:                  # 숫자가 없는 결정도 글에서 빠지면 멈춘다
+            with self.assertRaises(rules.RuleError, msg=x):
+                rules.compare(self.text.replace(x, ""), self.doc, s=self.s)
+        for at in ((), ("passing", "P4"), ("on_fail",)):
+            doc = copy.deepcopy(self.doc)
+            x = doc
+            for k in at:
+                x = x[k]
+            x["new"] = 1
+            with self.assertRaises(rules.RuleError):
+                rules.compare(self.text, doc, s=self.s)
         doc = copy.deepcopy(self.doc)
         doc["on_fail"]["scaled_down"] = True
         with self.assertRaises(rules.RuleError):
             rules.compare(self.text, doc, s=self.s)
-        self.assertTrue(rules.compare(self.text.replace("쓰지 않는다", "쓴다"), doc, s=self.s)["scaled_down"])
-        doc["on_fail"]["scaled_down"] = "yes"
-        with self.assertRaises(rules.RuleError):
-            rules.compare(self.text, doc, s=self.s)
+        with self.assertRaises(rules.RuleError):  # 원화 현금을 들고 시작하는 구성안은 받지 않는다
+            rules.compare(self.text, self.doc, dict(json.loads(self.get(self.files["selected"])), start_krw_cash=5), s=self.s)
+
+    def test_run_needs_checker_file_first(self):
+        from unittest import mock
+        args = [y for k in lock.KEYS for y in (f"--{k.replace('_', '-')}", self.files[k])]
+        err = io.StringIO()
+        with mock.patch.object(lock, "check", return_value={}), redirect_stderr(err):
+            self.assertEqual(cli.main(["run", *args, "--out", self.out, "--lock", self.lock]), 2)
+        self.assertIn("--checker", err.getvalue())
+        self.assertFalse(os.path.exists(self.out + ".json"))
 
     def test_command_stops_without_lock(self):
         args = [y for k in lock.KEYS for y in (f"--{k.replace('_', '-')}", self.files[k])]

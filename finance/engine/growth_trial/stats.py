@@ -19,20 +19,22 @@ def cagr(navs):
     return (navs[-1] / navs[0]) ** (52 / (len(navs) - 1)) - 1
 
 
-def sharpe(r, base):
+def sharpe(r, base, r_sd=None):
+    """r_sd: 표준편차만 이 수익으로 잰다(세후 판에서 끝날 청산세를 빼기 전 수익)."""
     ex = [a - b for a, b in zip(r, base)]
-    sd = stdev(ex)
+    sd = stdev(ex if r_sd is None else [a - b for a, b in zip(r_sd, base)])
     return mean(ex) / sd * sqrt(52) if sd > 1e-15 else 0.0
 
 
-def measure(navs, base, split: int) -> dict:
+def measure(navs, base, split: int, before=None) -> dict:
     """전체, 앞, 뒤. 앞·뒤는 한 번 돌린 것을 자른다. split: 앞 기간의 주 수."""
     r = rets(navs)
+    q = rets(before or navs)
     if len(r) != len(base):
         raise ValueError("수익과 현금 이자의 길이가 다르다")
-    return {"weeks": len(r), "cagr": cagr(navs), "vol": stdev(r) * sqrt(52), "sharpe": sharpe(r, base),
+    return {"weeks": len(r), "cagr": cagr(navs), "vol": stdev(r) * sqrt(52), "sharpe": sharpe(r, base, q),
             "max_dd": max_drawdown(navs), "cagr_halves": [cagr(navs[:split + 1]), cagr(navs[split:])],
-            "sharpe_halves": [sharpe(r[:split], base[:split]), sharpe(r[split:], base[split:])]}
+            "sharpe_halves": [sharpe(r[:split], base[:split], q[:split]), sharpe(r[split:], base[split:], q[split:])]}
 
 
 def chance(navs, base, trials: list[float], count: int) -> dict:

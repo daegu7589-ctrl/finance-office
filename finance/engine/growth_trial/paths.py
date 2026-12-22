@@ -31,7 +31,7 @@ def assumed(s=SETTINGS, **change) -> dict:
     """P2b의 가정(연). change: usdkrw, equity_all, krw_cash를 바꾼다. None이면 고른 과거 평균."""
     a = dict(s["passing"]["P2"]["P2b"], **change)
     out = {x: a["us_agg_bond"] if x in BONDS else a["equity_all"] for x in USED}
-    return dict(out, FX=a["usdkrw"], CASH=a["krw_cash"])
+    return dict(out, KTB3Y=a["ktb3y"], FX=a["usdkrw"], CASH=a["krw_cash"])
 
 
 PLAIN = dict.fromkeys(PARTS)   # P2a: 모두 고른 과거 평균
@@ -70,7 +70,7 @@ def make(smp: dict, want: dict, seeds, *, fx_alone=False, shock=None, need=USED,
              "fx_gap": [None] + [smp["gap"]["FX"][i] for i in fx], "fx_day": [None] + [day["FX"][i] for i in fx],
              "cash": [None] + [cash[i] for i in at]}
         if shock:
-            a, b = shock[0] / sqrt(52), log(1 + shock[1]) / 52
+            a, b = shock[0] / sqrt(52), (log(1 + shock[1]) - shock[0] ** 2 / 2) / 52   # -폭²÷2: 폭이 평균을 올리지 않게
             k["extra"] = {"CO_SLOT": [None] + [exp(a * rng.gauss(0, 1) + b) for _ in range(length)]}
         yield k
 
