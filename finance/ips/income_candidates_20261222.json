@@ -1,0 +1,1186 @@
+{
+ "asof": "2026-12-21",
+ "note": "배당률은 최근 1년 정기 배당을 최근 주가로 나눈 값. pay는 [돈이 들어오는 달, 한 해 배당 중 몫]. pay_checked가 false인 달은 배당락일로 어림한 것이다.",
+ "candidates": [
+  {
+   "id": "VICI",
+   "name": "VICI 프로퍼티스",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 7.75,
+   "cover": 1.4,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "EPR",
+   "name": "EPR 프로퍼티스",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 6.29,
+   "cover": 1.57,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.08333
+    ],
+    [
+     2,
+     0.08333
+    ],
+    [
+     3,
+     0.08333
+    ],
+    [
+     4,
+     0.08333
+    ],
+    [
+     5,
+     0.08333
+    ],
+    [
+     6,
+     0.08333
+    ],
+    [
+     7,
+     0.08333
+    ],
+    [
+     8,
+     0.08333
+    ],
+    [
+     9,
+     0.08333
+    ],
+    [
+     10,
+     0.08333
+    ],
+    [
+     11,
+     0.08333
+    ],
+    [
+     12,
+     0.08333
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "NNN",
+   "name": "NNN 리츠",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 6.1,
+   "cover": 1.47,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     2,
+     0.25
+    ],
+    [
+     5,
+     0.25
+    ],
+    [
+     8,
+     0.25
+    ],
+    [
+     11,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "O",
+   "name": "리얼티인컴",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 5.6,
+   "cover": 1.37,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.08333
+    ],
+    [
+     2,
+     0.08333
+    ],
+    [
+     3,
+     0.08333
+    ],
+    [
+     4,
+     0.08333
+    ],
+    [
+     5,
+     0.08333
+    ],
+    [
+     6,
+     0.08333
+    ],
+    [
+     7,
+     0.08333
+    ],
+    [
+     8,
+     0.08333
+    ],
+    [
+     9,
+     0.08333
+    ],
+    [
+     10,
+     0.08333
+    ],
+    [
+     11,
+     0.08333
+    ],
+    [
+     12,
+     0.08333
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "LTC",
+   "name": "LTC 프로퍼티스",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 5.28,
+   "cover": 1.23,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.08333
+    ],
+    [
+     2,
+     0.08333
+    ],
+    [
+     3,
+     0.08333
+    ],
+    [
+     4,
+     0.08333
+    ],
+    [
+     5,
+     0.08333
+    ],
+    [
+     6,
+     0.08333
+    ],
+    [
+     7,
+     0.08333
+    ],
+    [
+     8,
+     0.08333
+    ],
+    [
+     9,
+     0.08333
+    ],
+    [
+     10,
+     0.08333
+    ],
+    [
+     11,
+     0.08333
+    ],
+    [
+     12,
+     0.08333
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "ADC",
+   "name": "애그리 리얼티",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 4.48,
+   "cover": 1.48,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.08333
+    ],
+    [
+     2,
+     0.08333
+    ],
+    [
+     3,
+     0.08333
+    ],
+    [
+     4,
+     0.08333
+    ],
+    [
+     5,
+     0.08333
+    ],
+    [
+     6,
+     0.08333
+    ],
+    [
+     7,
+     0.08333
+    ],
+    [
+     8,
+     0.08333
+    ],
+    [
+     9,
+     0.08333
+    ],
+    [
+     10,
+     0.08333
+    ],
+    [
+     11,
+     0.08333
+    ],
+    [
+     12,
+     0.08333
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "KIM",
+   "name": "킴코 리얼티",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 4.37,
+   "cover": 1.66,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ],
+    [
+     12,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "SPG",
+   "name": "사이먼 프로퍼티",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 4.06,
+   "cover": 1.27,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ],
+    [
+     12,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "STAG",
+   "name": "스태그 인더스트리얼",
+   "country": "US",
+   "sector": "부동산",
+   "yld": 3.56,
+   "cover": 1.94,
+   "cover_kind": "영업현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "MO",
+   "name": "알트리아",
+   "country": "US",
+   "sector": "필수소비재",
+   "yld": 5.66,
+   "cover": 1.27,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "PEP",
+   "name": "펩시코",
+   "country": "US",
+   "sector": "필수소비재",
+   "yld": 4.21,
+   "cover": 1.33,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "VZ",
+   "name": "버라이즌",
+   "country": "US",
+   "sector": "통신·미디어",
+   "yld": 5.62,
+   "cover": 1.53,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     2,
+     0.25
+    ],
+    [
+     5,
+     0.25
+    ],
+    [
+     8,
+     0.25
+    ],
+    [
+     11,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "CMCSA",
+   "name": "컴캐스트",
+   "country": "US",
+   "sector": "통신·미디어",
+   "yld": 4.96,
+   "cover": 3.55,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "TROW",
+   "name": "티로프라이스",
+   "country": "US",
+   "sector": "금융",
+   "yld": 5.52,
+   "cover": 1.92,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ],
+    [
+     12,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "PRU",
+   "name": "푸르덴셜 파이낸셜",
+   "country": "US",
+   "sector": "금융",
+   "yld": 5.2,
+   "cover": 1.98,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ],
+    [
+     12,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "TFC",
+   "name": "트루이스트",
+   "country": "US",
+   "sector": "금융",
+   "yld": 4.94,
+   "cover": 1.8,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ],
+    [
+     12,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "HBAN",
+   "name": "헌팅턴",
+   "country": "US",
+   "sector": "금융",
+   "yld": 4.69,
+   "cover": 1.98,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "RF",
+   "name": "리전스",
+   "country": "US",
+   "sector": "금융",
+   "yld": 4.68,
+   "cover": 2.29,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "KEY",
+   "name": "키코프",
+   "country": "US",
+   "sector": "금융",
+   "yld": 4.58,
+   "cover": 2.06,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     3,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     9,
+     0.25
+    ],
+    [
+     12,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "BEN",
+   "name": "프랭클린",
+   "country": "US",
+   "sector": "금융",
+   "yld": 4.24,
+   "cover": 1.54,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "PNC",
+   "name": "PNC",
+   "country": "US",
+   "sector": "금융",
+   "yld": 3.72,
+   "cover": 2.48,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     2,
+     0.25
+    ],
+    [
+     5,
+     0.25
+    ],
+    [
+     8,
+     0.25
+    ],
+    [
+     11,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "BMY",
+   "name": "브리스톨마이어스",
+   "country": "US",
+   "sector": "건강",
+   "yld": 4.58,
+   "cover": 1.81,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     2,
+     0.25
+    ],
+    [
+     5,
+     0.25
+    ],
+    [
+     8,
+     0.25
+    ],
+    [
+     11,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "PAYX",
+   "name": "페이첵스",
+   "country": "US",
+   "sector": "기업 서비스",
+   "yld": 4.23,
+   "cover": 1.24,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-08-31",
+   "pay": [
+    [
+     2,
+     0.25
+    ],
+    [
+     5,
+     0.25
+    ],
+    [
+     8,
+     0.25
+    ],
+    [
+     11,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "BBY",
+   "name": "베스트바이",
+   "country": "US",
+   "sector": "소비재·유통",
+   "yld": 4.0,
+   "cover": 2.2,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-07-31",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "HPQ",
+   "name": "HP",
+   "country": "US",
+   "sector": "기술",
+   "yld": 3.89,
+   "cover": 3.54,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-07-31",
+   "pay": [
+    [
+     1,
+     0.25
+    ],
+    [
+     4,
+     0.25
+    ],
+    [
+     7,
+     0.25
+    ],
+    [
+     10,
+     0.25
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "024110",
+   "name": "기업은행",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 6.94,
+   "cover": 2.63,
+   "cover_kind": "순이익",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     0.8331
+    ],
+    [
+     8,
+     0.1669
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "175330",
+   "name": "JB금융지주",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 6.82,
+   "cover": 2.88,
+   "cover_kind": "순이익",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     0.412
+    ],
+    [
+     5,
+     0.1941
+    ],
+    [
+     8,
+     0.196
+    ],
+    [
+     11,
+     0.1979
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "086790",
+   "name": "하나금융지주",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 4.36,
+   "cover": 2.82,
+   "cover_kind": "순이익",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     0.2828
+    ],
+    [
+     5,
+     0.237
+    ],
+    [
+     8,
+     0.2391
+    ],
+    [
+     11,
+     0.2412
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "055550",
+   "name": "신한지주",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 3.69,
+   "cover": 3.49,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     4,
+     0.2839
+    ],
+    [
+     5,
+     0.2387
+    ],
+    [
+     8,
+     0.2387
+    ],
+    [
+     11,
+     0.2387
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "105560",
+   "name": "KB금융",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 3.59,
+   "cover": 3.7,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     4,
+     0.3166
+    ],
+    [
+     5,
+     0.2254
+    ],
+    [
+     8,
+     0.2278
+    ],
+    [
+     11,
+     0.2302
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "029780",
+   "name": "삼성카드",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 6.41,
+   "cover": 2.16,
+   "cover_kind": "순이익",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     1
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "003690",
+   "name": "코리안리",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 4.66,
+   "cover": 2.43,
+   "cover_kind": "순이익",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     1
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "005830",
+   "name": "DB손해보험",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 4.52,
+   "cover": 4.29,
+   "cover_kind": "순이익",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     1
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "001720",
+   "name": "신영증권",
+   "country": "KR",
+   "sector": "금융",
+   "yld": 5.76,
+   "cover": 2.11,
+   "cover_kind": "순이익",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     6,
+     1
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "030000",
+   "name": "제일기획",
+   "country": "KR",
+   "sector": "기업 서비스",
+   "yld": 6.51,
+   "cover": 1.38,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     1
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "000270",
+   "name": "기아",
+   "country": "KR",
+   "sector": "소비재·유통",
+   "yld": 6.32,
+   "cover": 1.59,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     1
+    ]
+   ],
+   "pay_checked": false
+  },
+  {
+   "id": "023530",
+   "name": "롯데쇼핑",
+   "country": "KR",
+   "sector": "소비재·유통",
+   "yld": 5.67,
+   "cover": 8.5,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     4,
+     0.6829
+    ],
+    [
+     7,
+     0.3171
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "030200",
+   "name": "KT",
+   "country": "KR",
+   "sector": "통신·미디어",
+   "yld": 5.13,
+   "cover": 1.8,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-06-30",
+   "pay": [
+    [
+     4,
+     0.25
+    ],
+    [
+     6,
+     0.25
+    ],
+    [
+     8,
+     0.25
+    ],
+    [
+     11,
+     0.25
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "032640",
+   "name": "LG유플러스",
+   "country": "KR",
+   "sector": "통신·미디어",
+   "yld": 4.64,
+   "cover": 3.51,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "FY 2025-12-31",
+   "pay": [
+    [
+     4,
+     0.6029
+    ],
+    [
+     8,
+     0.3971
+    ]
+   ],
+   "pay_checked": true
+  },
+  {
+   "id": "078930",
+   "name": "GS",
+   "country": "KR",
+   "sector": "에너지",
+   "yld": 4.28,
+   "cover": 2.83,
+   "cover_kind": "잉여현금흐름",
+   "cover_asof": "TTM 2026-09-30",
+   "pay": [
+    [
+     4,
+     1
+    ]
+   ],
+   "pay_checked": false
+  }
+ ]
+}
