@@ -1,0 +1,33 @@
+{
+  "version": "v3-income",
+  "date": "2026-12-22",
+  "status": "모든 수치는 E0. 본인 계좌 시험용이며 고객 자산에는 쓰지 않는다. 후보의 배당률과 지급 달을 대략 본 뒤에 만들었으므로, 이 규칙으로 고른 결과의 과거 성과는 검증이 아니다.",
+  "target": {
+    "rule": "한국은행 기준금리 + 2.0%p",
+    "base_rate_pct": 3.25,
+    "base_rate_date": "2026-11-26",
+    "spread_pp": 2.0,
+    "basis": "세금을 떼기 전 배당률"
+  },
+  "screen": {
+    "min_yield_pct": 3.5,
+    "max_yield_pct": 8.0,
+    "min_return_1y_pct": -25,
+    "no_cut_years": 5,
+    "cut_tolerance": 0.95,
+    "cover_general_fcf": 1.2,
+    "cover_general_ni": 1.0,
+    "cover_finance_ni": 1.5,
+    "cover_reit_ocf": 1.2,
+    "exclude_types": ["MLP", "BDC", "ADR", "FUND"]
+  },
+  "portfolio": {
+    "max_name": 0.08,
+    "min_name": 0.02,
+    "max_sector": 0.25,
+    "max_us": 0.60,
+    "min_names": 13
+  },
+  "objective": "목표 배당률을 채우는 구성 가운데 달마다 들어오는 돈이 가장 고른 것. 차이가 작으면 한 회사에 덜 몰린 것.",
+  "buffer": "들어온 배당은 한 통장에 모으고, 해마다 정한 같은 금액을 매달 꺼낸다."
+}
