@@ -1,51 +1,161 @@
-import copy
+"""인컴 3판: 고르기·살피기·팔기 규칙과 구성, 꺼내 쓰기 시험."""
+import datetime as dt
 import json
 import os
 import unittest
 
-from finance.engine import income_stocks as S
+from finance.engine import income_rules as ir
+from finance.engine import income_stocks as inc
 
-IPS = os.path.join(os.path.dirname(__file__), "..", "ips")
-RULES = json.load(open(os.path.join(IPS, "ips_v3_income.json")))
-CANDS = json.load(open(os.path.join(IPS, "income_candidates_20261222.json")))["candidates"]
+ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 
 
-class IncomeStocks(unittest.TestCase):
-    def test_result_keeps_every_rule_and_repeats(self):
-        w = S.build(CANDS, RULES)
-        self.assertEqual(S.violations(w, CANDS, RULES), [])
-        self.assertEqual(w, S.build(list(reversed(CANDS)), RULES))
+def load(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return json.load(f)
 
-    def test_target_follows_base_rate(self):
-        r = copy.deepcopy(RULES)
-        r["target"]["base_rate_pct"] = 2.5
-        self.assertAlmostEqual(S.target_yield(r), 4.5)
 
-    def test_impossible_target_stops(self):
-        r = copy.deepcopy(RULES)
-        r["target"]["base_rate_pct"] = 9
+RULES = load("finance/ips/ips_v3_income.json")
+DATA = load("finance/ips/income_candidates_20261222.json")
+CANDS = DATA["candidates"]
+COV = {tuple(k.split("|")): v for k, v in DATA["cov"].items()}
+RESULT = load("docs/results/20261222_income_stocks.json")
+
+
+def good(**change):
+    f = dict(yld=5.0, ret_1y=3.0, dd_3y=-10.0, yld_rel=1.0, vol_3y=20.0, years_since_cut=None, type=None,
+             size_eok=50000, kind="general", cover_ni=1.5, cover_fcf=1.5, cover_ocf=None, cover_worst=1.2)
+    f.update(change)
+    return f
+
+
+class EntryTest(unittest.TestCase):
+    def test_healthy_company_gets_full_limit(self):
+        self.assertEqual(ir.entry(good(), RULES), (0.08, []))
+
+    def test_one_warning_halves_limit_and_two_block(self):
+        self.assertEqual(ir.entry(good(vol_3y=30.0), RULES)[0], 0.04)
+        self.assertEqual(ir.entry(good(vol_3y=30.0, dd_3y=-36.0), RULES)[0], 0)
+
+    def test_each_failure_blocks_with_a_reason(self):
+        for change in (dict(yld=3.4), dict(size_eok=9999), dict(size_eok=None), dict(years_since_cut=6.9),
+                       dict(cover_fcf=1.19), dict(cover_ni=0.99), dict(cover_worst=0.99), dict(cover_worst=None),
+                       dict(type="MLP"), dict(type="PREFERRED"), dict(ret_1y=None)):
+            limit, why = ir.entry(good(**change), RULES)
+            self.assertEqual(limit, 0, change)
+            self.assertTrue(why, change)
+
+    def test_kind_decides_which_cover_is_used(self):
+        self.assertEqual(ir.entry(good(kind="finance", cover_fcf=-9), RULES)[0], 0.08)
+        self.assertEqual(ir.entry(good(kind="reit", cover_ni=0.4, cover_ocf=1.3), RULES)[0], 0.08)
+        self.assertEqual(ir.entry(good(kind="reit", cover_ocf=1.1), RULES)[0], 0)
+
+
+class HoldTest(unittest.TestCase):
+    def test_price_fall_alone_never_sells(self):
+        state, urgent, _ = ir.hold(good(ret_1y=-40, dd_3y=-50, yld_rel=2, vol_3y=45, yld=9), RULES)
+        self.assertEqual((state, urgent), (ir.REDUCE, False))
+
+    def test_short_cover_sells_only_when_repeated(self):
+        self.assertEqual(ir.hold(good(cover_fcf=0.8), RULES)[0], ir.REDUCE)
+        self.assertEqual(ir.hold(good(cover_fcf=0.8, short_checks=1), RULES)[0], ir.OUT)
+
+    def test_news_sells_and_urgency_follows_rules(self):
+        m = RULES["monitor"]
+        calm = [n for n in m["out_news"] if n not in m["urgent_news"]][0]
+        self.assertEqual(ir.hold(good(), RULES, [calm])[:2], (ir.OUT, False))
+        self.assertEqual(ir.hold(good(), RULES, [m["urgent_news"][0]])[:2], (ir.OUT, True))
+        self.assertEqual(ir.hold(good(ret_1y=-40, dd_3y=-50, vol_3y=45), RULES, [calm])[:2], (ir.OUT, True))
+
+    def test_unknown_news_is_refused(self):
         with self.assertRaises(ValueError):
-            S.build(CANDS, r, tries=1, steps=2000)
+            ir.hold(good(), RULES, ["소문"])
 
-    def test_violations_are_named(self):
-        w = {CANDS[0]["id"]: 1.0}
-        self.assertIn("회사 수 부족", S.violations(w, CANDS, RULES))
+    def test_states_in_between(self):
+        self.assertEqual(ir.hold(good(), RULES)[0], ir.GOOD)
+        self.assertEqual(ir.hold(good(vol_3y=31), RULES)[0], ir.WATCH)
+        self.assertEqual(ir.hold(good(vol_3y=None), RULES)[0], ir.WATCH)
 
-    def test_monthly_cash_adds_up_to_yield(self):
-        w = S.build(CANDS, RULES, tries=1)
-        self.assertAlmostEqual(sum(S.monthly(w, CANDS)), S.portfolio_yield(w, CANDS), places=2)
 
-    def test_reserve_even_and_once_a_year(self):
-        # 고르게 들어와도 첫 달 배당을 못 받으면 두 달치가 필요하다.
-        self.assertAlmostEqual(S.reserve_needed([1.0] * 12), 2.0)
-        # 한 해 한 번이면, 받은 직후 달에 시작해 다음 해 그달까지 12달치.
-        self.assertAlmostEqual(S.reserve_needed([12.0] + [0.0] * 11), 13.0)
+class TradeTest(unittest.TestCase):
+    today = dt.date(2026, 12, 22)
 
-    def test_bad_candidate_is_refused(self):
-        c = copy.deepcopy(CANDS)
-        c[0]["pay"] = [[1, 0.5]]
+    def test_normal_sale_waits_for_the_ex_date(self):
+        ex = dt.date(2027, 2, 9)
+        self.assertEqual(ir.sell_day(self.today, ex, False, RULES)[0], ex)
+
+    def test_urgent_or_too_far_sells_now(self):
+        self.assertEqual(ir.sell_day(self.today, dt.date(2027, 2, 9), True, RULES)[0], self.today)
+        self.assertEqual(ir.sell_day(self.today, dt.date(2027, 12, 29), False, RULES)[0], self.today)
+
+    def test_unknown_or_past_ex_date(self):
+        self.assertIsNone(ir.sell_day(self.today, None, False, RULES)[0])
         with self.assertRaises(ValueError):
-            S.build(c, RULES)
+            ir.sell_day(self.today, dt.date(2026, 12, 1), False, RULES)
+
+    def test_no_gap(self):
+        self.assertTrue(ir.no_gap(1000, 10, 500, 20))
+        self.assertFalse(ir.no_gap(1000, 10, 500, 19))
+
+    def test_trims_only_what_is_over(self):
+        w = {c["id"]: 0 for c in CANDS}
+        a, b = [c["id"] for c in CANDS if c["country"] == "KR"][:2]
+        w[a], w[b] = 0.11, 0.10
+        self.assertEqual([x for x in ir.trims(w, CANDS, RULES) if x[0] in (a, b)], [(a, "한 회사 비중이 넘침")])
+
+
+class BuildTest(unittest.TestCase):
+    def test_saved_result_is_reproduced_and_keeps_every_limit(self):
+        got = inc.report(CANDS, RULES, COV)
+        self.assertEqual(json.loads(json.dumps(got)), RESULT)
+        self.assertEqual(inc.violations(got["weights"], CANDS, RULES), [])
+        self.assertGreaterEqual(got["yield_pct"], 5.5)
+
+    def test_replacement_keeps_the_others(self):
+        w = dict(RESULT["weights"])
+        gone = "HPQ"
+        w.pop(gone)
+        new = inc.build([c for c in CANDS if c["id"] != gone], RULES, COV, keep=w)
+        self.assertNotIn(gone, new)
+        for k, v in w.items():
+            self.assertGreaterEqual(new[k], v - 1e-9)
+
+    def test_target_follows_base_rate_upward_only(self):
+        r = json.loads(json.dumps(RULES))
+        r["target"]["base_rate_pct"] = 4.0
+        self.assertEqual(inc.target_yield(r), 6.0)
+        r["target"]["base_rate_pct"] = 2.0
+        self.assertEqual(inc.target_yield(r), 5.5)
+
+    def test_impossible_target_is_an_error(self):
+        r = json.loads(json.dumps(RULES))
+        r["target"]["min_yield_pct"] = 12
+        with self.assertRaises(ValueError):
+            inc.build(CANDS, r, COV, tries=1, steps=300)
+
+    def test_bad_candidates_are_refused(self):
+        with self.assertRaises(ValueError):
+            inc.check_candidates([CANDS[0], CANDS[0]])
+        with self.assertRaises(ValueError):
+            inc.check_candidates([dict(CANDS[0], pay=[[4, 0.5]])])
+
+
+class PayoutTest(unittest.TestCase):
+    def test_first_year_pays_nothing_then_last_years_income(self):
+        got = inc.payouts([1.0] * 12 + [2.0] * 12 + [0.0] * 12)
+        self.assertEqual(got[:12], [0.0] * 12)
+        self.assertEqual(got[12:24], [1.0] * 12)
+        self.assertEqual(got[24:], [2.0] * 12)
+
+    def test_account_never_goes_negative(self):
+        cash = RESULT["received_by_month_per_100"] * 5
+        balance = 0
+        for a, b in zip(cash, inc.payouts(cash)):
+            balance += a - b
+            self.assertGreaterEqual(balance, -1e-9)
+
+    def test_first_year_skips_the_first_two_months(self):
+        self.assertEqual(inc.first_year([1] * 12, 5), 10)
 
 
 if __name__ == "__main__":
