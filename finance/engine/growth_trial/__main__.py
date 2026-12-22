@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sys
 import time
@@ -48,6 +49,24 @@ def main(argv=None) -> int:
     return 0
 
 
+def check_checker(v, side, lock_sha):
+    """검증자의 값이 넷×네 숫자와 P1~P5를 다 갖췄고 이 잠금으로 만든 것인지 본다. 아니면 시세를 열기 전에 멈춘다."""
+    bad = []
+    for k in ("candidate", *judge.RIVALS):
+        for m in ("cagr", "max_dd", "sharpe", "after_tax_cagr"):
+            n = (v.get(k) or {}).get(m)
+            if type(n) not in (int, float) or not math.isfinite(n):
+                bad.append(f"{k}.{m}")
+    g = v.get("gates") or {}
+    for n in ("P1", "P2", "P3", "P4", "P5"):   # P3과 P4의 None은 C3를 못 견준 「못 잼」이다
+        if n not in g or not (type(g[n]) is bool or (g[n] is None and n in ("P3", "P4"))):
+            bad.append(f"gates.{n}")
+    if bad:
+        raise lock.Locked(f"검증자의 값이 모자라다: {', '.join(bad)}")
+    if side.get("lock_sha256") != lock_sha:
+        raise lock.Locked("검증자의 값이 이 잠금으로 만든 것이 아니다")
+
+
 def _run(x, files, a) -> int:
     lock.check(files, x.lock)   # 다른 것보다 잠금을 먼저 본다
     if not x.out:
@@ -58,8 +77,17 @@ def _run(x, files, a) -> int:
         raise lock.Locked("독립 검증자의 값(--checker)이 없다")
     with open(x.checker, encoding="utf-8") as f:
         checker = json.load(f)
+    if not os.path.isfile(x.checker + ".side.json"):
+        raise lock.Locked("검증자의 곁 파일(.side.json)이 없다")
+    with open(x.checker + ".side.json", encoding="utf-8") as f:
+        check_checker(checker, json.load(f), panel.sha256(x.lock))   # 꼴이 틀린 값으로 한 번뿐인 실행을 쓰지 않는다
     with open(files["trials"], encoding="utf-8") as f:
         trials = json.load(f)["sharpes"]
+    try:   # 결과 이름이 아니라 잠금 파일에 묶는다. 이름을 바꿔도 다시 돌지 않는다
+        with open(x.lock + ".used", "x", encoding="utf-8") as f:
+            f.write(panel.sha256(x.checker) + "\n")
+    except FileExistsError as e:
+        raise lock.Locked("이 잠금으로 이미 돌렸다. 한 번만 돌린다") from e
     try:
         held, p = lock.open_locked(files, x.lock)
         r = trial.run_all(p, trials, new_trials=held["new_trials"], checker=checker)

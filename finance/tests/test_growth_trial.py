@@ -808,6 +808,40 @@ class E13Lock(unittest.TestCase):
         self.assertIn("--checker", err.getvalue())
         self.assertFalse(os.path.exists(self.out + ".json"))
 
+    def test_run_once_per_lock_and_checks_checker(self):
+        from unittest import mock
+        self.seal()
+        four = {k: {"cagr": .05, "max_dd": .1, "sharpe": .5, "after_tax_cagr": .04} for k in ("candidate", *judge.RIVALS)}
+        good = dict(four, gates={"P1": True, "P2": True, "P3": None, "P4": False, "P5": True})
+        path, side = self.out + "_checker", {"lock_sha256": panel.sha256(self.lock)}
+
+        def go(value, out, side=side):
+            self.put(path, value)
+            self.put(path + ".side.json", side)
+            args = [y for k in lock.KEYS for y in (f"--{k.replace('_', '-')}", self.files[k])]
+            err = io.StringIO()
+            with redirect_stderr(err), redirect_stdout(io.StringIO()):
+                code = cli.main(["run", *args, "--lock", self.lock, "--checker", path, "--out", out])
+            return code, err.getvalue()
+
+        with mock.patch.object(lock, "check", return_value={}), \
+                mock.patch.object(lock, "open_locked", return_value=({"new_trials": 0}, {})) as opened, \
+                mock.patch.object(trial, "run_all", return_value={}), mock.patch.object(judge, "report", return_value="x"):
+            for bad in ({k: v for k, v in good.items() if k != "C3"},
+                        dict(good, C1=dict(four["C1"], sharpe=None)),
+                        dict(good, C1=dict(four["C1"], sharpe=float("nan"))),
+                        dict(good, gates={"P1": True}), dict(good, gates=dict(good["gates"], P5=None))):
+                code, err = go(bad, self.out)
+                self.assertEqual(code, 2)
+                self.assertIn("모자라다", err)
+            self.assertIn("이 잠금으로", go(good, self.out, {"lock_sha256": "0"})[1])
+            opened.assert_not_called()                     # 틀린 값은 실행을 쓰지 않는다
+            self.assertFalse(os.path.exists(self.lock + ".used"))
+            self.assertEqual(go(good, self.out)[0], 0)
+            code, err = go(good, self.out + "2")           # 이름을 바꿔도 다시 돌지 않는다
+            self.assertEqual((code, opened.call_count), (2, 1))
+            self.assertIn("이미 돌렸다", err)
+
     def test_command_stops_without_lock(self):
         args = [y for k in lock.KEYS for y in (f"--{k.replace('_', '-')}", self.files[k])]
         err = io.StringIO()
@@ -823,6 +857,9 @@ class E13Lock(unittest.TestCase):
                 panel.load(self.files["data"], S["data"]["sha256"])
             with self.assertRaises(panel.NeedLock):
                 panel.parse(TEXT)
+            for text in (TEXT.rstrip("\n"), TEXT + "\n", TEXT.replace("\n", "\r\n"), "\n" + TEXT):   # 줄 끝만 바꾼 같은 자료
+                with self.assertRaises(panel.NeedLock):
+                    panel.parse(text)
 
 
 if __name__ == "__main__":

@@ -52,9 +52,16 @@ def load(path, expect: str, *, unlocked: bool = False, s=SETTINGS) -> dict:
     return parse(raw.decode("utf-8"), s, unlocked=unlocked)
 
 
+def _variants(text: str) -> set:
+    """줄 끝이나 빈 줄만 바꾼 같은 자료도 알아보게 여러 꼴의 해시를 낸다."""
+    lines = [x for x in text.lstrip("\ufeff").splitlines() if x.strip()]
+    forms = [text] + [e.join(lines) + tail for e in ("\n", "\r\n") for tail in ("", e)]
+    return {hashlib.sha256(x.encode("utf-8")).hexdigest() for x in forms}
+
+
 def parse(text: str, s=SETTINGS, *, unlocked: bool = False) -> dict:
     d = s["data"]
-    if hashlib.sha256(text.encode("utf-8")).hexdigest() == SETTINGS["data"]["sha256"] and not unlocked:
+    if not unlocked and SETTINGS["data"]["sha256"] in _variants(text):
         raise NeedLock("실제 시세는 잠금 파일이 맞을 때만 연다")
     rows = list(csv.reader(io.StringIO(text)))
     names, rows = rows[0], rows[1:]
