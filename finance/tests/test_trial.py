@@ -2,7 +2,7 @@ import copy, json, os, tempfile, unittest
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
-from finance.engine import data, disclosure, overlay, trial
+from finance.engine import data, disclosure, overlay, prices, trial
 from finance.engine.trade import OrderBlocked
 from finance.safety import ledger
 
@@ -306,6 +306,27 @@ class TestDisclosure(unittest.TestCase):
             ledger.Ledger(root).replay()   # 사슬만 보면 멀쩡하다
             with self.assertRaises(ledger.LedgerError):
                 trial._anchor(root, anchors)
+
+
+class TestPrices(unittest.TestCase):
+    def test_download_becomes_a_folder_that_loads_and_errors_are_not_echoed(self):
+        with tempfile.TemporaryDirectory() as t:
+            def put(n, body):
+                with open(os.path.join(t, n), "w", encoding="utf-8") as f:
+                    f.write(body)
+                return os.path.join(t, n)
+            rows = lambda c: ",".join(prices.HEAD) + "\r\n" + "".join(f"{d},{c},{c},{c},{c},{c},1000,0\r\n" for d in ("2027-01-08", "2027-01-01"))
+            f = {"SPY": put("a", json.dumps({"result": rows(100)})), "BIL": put("b", rows(90))}
+            out = os.path.join(t, "out")
+            prices.make(out, "2027-01-09 10:25", f)
+            self.assertEqual(data.load(out, ["SPY", "BIL"]).dates, ["2027-01-01", "2027-01-08"])
+            with self.assertRaises(FileExistsError):
+                prices.make(out, "2027-01-09 10:25", f)
+            with self.assertRaises(ValueError) as e:
+                prices.make(out + "2", "2027-01-09 10:25", {"SPY": put("c", '{"Information": "key SECRET"}')})
+            self.assertNotIn("SECRET", str(e.exception))
+            with self.assertRaises(ValueError):
+                prices.make(out + "3", "2027-01-09 10:25", {"SPY": f["SPY"], "VTI": f["SPY"]})
 
 
 if __name__ == "__main__":
