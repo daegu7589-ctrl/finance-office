@@ -1,0 +1,174 @@
+{
+  "version": "v2b",
+  "date": "2026-12-22",
+  "status": "모든 수치는 E0. 알고리즘 2판의 과거 성과를 계산하기 전에 이 파일을 커밋한다. 다만 1판의 결과는 이미 본 상태에서 만들었으므로 완전히 새로운 시험은 앞으로의 모의 매매뿐이다.",
+  "cash_id": "BIL",
+  "universe": {
+    "SPY": {
+      "name": "미국 대형주",
+      "group": "equity"
+    },
+    "EFA": {
+      "name": "미국 밖 선진국 주식",
+      "group": "equity"
+    },
+    "EWY": {
+      "name": "한국 주식",
+      "group": "equity"
+    },
+    "EEM": {
+      "name": "신흥국 주식",
+      "group": "equity"
+    },
+    "AGG": {
+      "name": "미국 종합채권",
+      "group": "bond"
+    },
+    "LQD": {
+      "name": "미국 우량 회사채",
+      "group": "bond"
+    },
+    "TLT": {
+      "name": "미국 장기국채",
+      "group": "bond"
+    },
+    "GLD": {
+      "name": "금",
+      "group": "real"
+    },
+    "VNQ": {
+      "name": "미국 리츠(부동산)",
+      "group": "real"
+    },
+    "BIL": {
+      "name": "미국 단기국채(현금 대용)",
+      "group": "cash"
+    },
+    "VTI": {
+      "name": "미국 전체 주식",
+      "group": "equity",
+      "proxy": "SPY"
+    },
+    "BND": {
+      "name": "미국 종합채권(다른 운용사)",
+      "group": "bond",
+      "proxy": "AGG"
+    }
+  },
+  "signal": {
+    "momentum_weeks": 52,
+    "momentum_skip_weeks": 4,
+    "trend_weeks": 40,
+    "vol_weeks": 26,
+    "rule": "뼈대는 단순한 주식·채권 혼합이다. 위성은 (1) 최근 4주를 뺀 1년 수익률이 뼈대와 현금보다 모두 높고 (2) 가격이 40주 평균보다 위일 때만 뼈대를 밀어내고 10%씩 들어온다. 자리가 비면 뼈대로 채운다.",
+    "satellite_funding": "core"
+  },
+  "models": {
+    "income": {
+      "name": "인컴 MP",
+      "core": {
+        "SPY": 0.15,
+        "VTI": 0.15,
+        "AGG": 0.3,
+        "BND": 0.3,
+        "LQD": 0.1
+      },
+      "satellite_candidates": [
+        "EFA",
+        "EWY",
+        "EEM",
+        "TLT",
+        "GLD",
+        "VNQ"
+      ],
+      "satellite_slots": 2,
+      "satellite_weight": 0.1,
+      "limits": {
+        "max_core_item": 0.3,
+        "max_satellite_item": 0.1,
+        "max_lookthrough_name": 0.1,
+        "max_tracking_error": 0.06,
+        "max_volatility": 0.17,
+        "halve_drawdown": 0.19,
+        "stop_drawdown": 0.29,
+        "core_floor": 0.8
+      },
+      "benchmark": {
+        "SPY": 0.3,
+        "AGG": 0.7
+      }
+    },
+    "growth": {
+      "name": "자산증식 MP",
+      "core": {
+        "SPY": 0.3,
+        "VTI": 0.3,
+        "AGG": 0.2,
+        "BND": 0.2
+      },
+      "satellite_candidates": [
+        "EFA",
+        "EWY",
+        "EEM",
+        "TLT",
+        "GLD",
+        "VNQ"
+      ],
+      "satellite_slots": 3,
+      "satellite_weight": 0.1,
+      "limits": {
+        "max_core_item": 0.3,
+        "max_satellite_item": 0.1,
+        "max_lookthrough_name": 0.1,
+        "max_tracking_error": 0.06,
+        "max_volatility": 0.27,
+        "halve_drawdown": 0.31,
+        "stop_drawdown": 0.46,
+        "core_floor": 0.7
+      },
+      "benchmark": {
+        "SPY": 0.6,
+        "AGG": 0.4
+      }
+    }
+  },
+  "trading": {
+    "rebalance": "매월 첫 주말 종가로 판단하고 다음 거래일 시가에 체결한다. 위험 축소는 매주 확인한다.",
+    "band": 0.01,
+    "cost_per_side": 0.003,
+    "max_adv_share": 0.01,
+    "governor_step_up": 0.25
+  },
+  "earlier_trials": {
+    "income": [
+      0.20366987464053168,
+      0.2239293047291703,
+      0.20287810990356528,
+      0.2671567695012066,
+      0.301122374920635,
+      0.26720745942830904,
+      0.28227269057342724,
+      0.27867725091308265,
+      0.23912680794365163
+    ],
+    "growth": [
+      0.471854195616546,
+      0.4222780538254118,
+      0.44041102353900574,
+      0.4353314001399184,
+      0.460094010396863,
+      0.4525285588629914,
+      0.508036398583501,
+      0.5087112994341629,
+      0.464035582100472
+    ]
+  },
+  "require_both_periods": true,
+  "limits_rule": "finance.engine.study.derive가 2018-01-05까지의 뼈대 시세만 보고 정했다. 알고리즘 성과는 보지 않았다.",
+  "pass_rule": [
+    "단기국채보다 나은 것이 우연이 아닐 확률 95% 이상(1판과 2판에서 시험한 규칙 수를 모두 센다)",
+    "가상 시세 300개 가운데 95% 이상이 정지선 안",
+    "단순 혼합(주식·채권 두 상품)보다 샤프가 높다. 전체, 앞 구간, 뒤 구간 모두"
+  ],
+  "title": "투자 비중을 지키는 안: 주식·채권을 100% 채우고 정지선을 그에 맞게 넓힌다"
+}

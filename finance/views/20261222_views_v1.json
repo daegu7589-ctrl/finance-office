@@ -1,0 +1,113 @@
+[
+ {
+  "id": "V-20261222-1",
+  "statement": "3개월 동안 미국 대형주(SPY)가 단기국채(BIL)보다 더 번다",
+  "p": 0.62,
+  "base_rate": 0.717,
+  "made": "2026-12-22",
+  "start": "2026-12-18",
+  "due": "2027-03-19",
+  "rule": {
+   "type": "excess",
+   "long": "SPY",
+   "short": "BIL"
+  },
+  "sources": [
+   {
+    "url": "https://www.ey.com/en_us/insights/strategy/macroeconomics/fomc-meeting",
+    "published": "2026-12-10",
+    "fact": "미 연준은 2026-12-09 기준금리를 0.25%p 올려 4.00~4.25%로 정했다. 2027년 말 전망 중간값은 4.6%다."
+   },
+   {
+    "url": "https://www.bls.gov/news.release/cpi.htm",
+    "published": "2026-12-10",
+    "fact": "2026년 11월 미국 소비자물가는 1년 전보다 3.7%, 식품·에너지를 뺀 물가는 2.9% 올랐다."
+   }
+  ],
+  "reason": "과거 비율은 72%지만 지금은 금리를 올리는 중이고 가격이 40주 평균보다 0.7% 낮아 확률을 낮췄다.",
+  "withdraw_if": "연준이 금리 인상을 멈춘다고 밝히면 다시 본다",
+  "author": "Claude(Opus 5.6)"
+ },
+ {
+  "id": "V-20261222-2",
+  "statement": "3개월 동안 미국 종합채권(AGG)이 단기국채(BIL)보다 더 번다",
+  "p": 0.48,
+  "base_rate": 0.621,
+  "made": "2026-12-22",
+  "start": "2026-12-18",
+  "due": "2027-03-19",
+  "rule": {
+   "type": "excess",
+   "long": "AGG",
+   "short": "BIL"
+  },
+  "sources": [
+   {
+    "url": "https://www.ey.com/en_us/insights/strategy/macroeconomics/fomc-meeting",
+    "published": "2026-12-10",
+    "fact": "미 연준은 2026-12-09 기준금리를 0.25%p 올려 4.00~4.25%로 정했다. 2027년 말 전망 중간값은 4.6%다."
+   },
+   {
+    "url": "https://www.bls.gov/news.release/cpi.htm",
+    "published": "2026-12-10",
+    "fact": "2026년 11월 미국 소비자물가는 1년 전보다 3.7%, 식품·에너지를 뺀 물가는 2.9% 올랐다."
+   }
+  ],
+  "reason": "과거 비율은 62%지만 2027년에도 금리를 더 올린다는 전망이라 채권값에 불리하다.",
+  "withdraw_if": "근원 물가 상승률이 2.5% 아래로 내려오면 다시 본다",
+  "author": "Claude(Opus 5.6)"
+ },
+ {
+  "id": "V-20261222-3",
+  "statement": "3개월 동안 한국 주식(EWY)이 미국 대형주(SPY)보다 더 번다",
+  "p": 0.42,
+  "base_rate": 0.449,
+  "made": "2026-12-22",
+  "start": "2026-12-18",
+  "due": "2027-03-19",
+  "rule": {
+   "type": "excess",
+   "long": "EWY",
+   "short": "SPY"
+  },
+  "sources": [
+   {
+    "url": "https://www.newsis.com/view/NISX20261126_0003884255",
+    "published": "2026-11-26",
+    "fact": "한국은행은 기준금리를 3.00%에서 3.25%로 올렸고 2026년 성장률을 3.9%로 전망했다."
+   },
+   {
+    "url": "https://www.mt.co.kr/en/stock/2026/12/15/2026121515493930248",
+    "published": "2026-12-15",
+    "fact": "EWY가 주당 16.08달러를 분배했고, 12월 15일까지 외국인이 한 달 동안 한국 주식을 약 8조원 순매도했다."
+   }
+  ],
+  "reason": "가격이 40주 평균보다 14% 낮고 외국인이 팔고 있다. 다만 성장률 전망이 높아 과거 비율에서 조금만 낮췄다.",
+  "withdraw_if": "외국인이 한 달 기준 순매수로 돌아서면 다시 본다",
+  "author": "Claude(Opus 5.6)"
+ },
+ {
+  "id": "V-20261222-4",
+  "statement": "3개월 동안 금(GLD)이 단기국채(BIL)보다 더 번다",
+  "p": 0.47,
+  "base_rate": 0.594,
+  "made": "2026-12-22",
+  "start": "2026-12-18",
+  "due": "2027-03-19",
+  "rule": {
+   "type": "excess",
+   "long": "GLD",
+   "short": "BIL"
+  },
+  "sources": [
+   {
+    "url": "https://www.ey.com/en_us/insights/strategy/macroeconomics/fomc-meeting",
+    "published": "2026-12-10",
+    "fact": "미 연준은 2026-12-09 기준금리를 0.25%p 올려 4.00~4.25%로 정했다. 2027년 말 전망 중간값은 4.6%다."
+   }
+  ],
+  "reason": "가격이 40주 평균보다 14% 낮고, 금리가 오르면 이자가 없는 금에 불리하다.",
+  "withdraw_if": "연준이 금리를 내리면 다시 본다",
+  "author": "Claude(Opus 5.6)"
+ }
+]

@@ -1,0 +1,56 @@
+{
+  "version": "v1",
+  "date": "2026-12-22",
+  "status": "모든 수치는 E0(설계 출발값). 백테스트 결과를 보기 전에 고정했고, 결과를 보고 고치지 않는다. 고치려면 새 판을 만든다.",
+  "cash_id": "BIL",
+  "universe": {
+    "SPY": {"name": "미국 대형주", "group": "equity"},
+    "EFA": {"name": "미국 밖 선진국 주식", "group": "equity"},
+    "EWY": {"name": "한국 주식", "group": "equity"},
+    "EEM": {"name": "신흥국 주식", "group": "equity"},
+    "AGG": {"name": "미국 종합채권", "group": "bond"},
+    "LQD": {"name": "미국 우량 회사채", "group": "bond"},
+    "TLT": {"name": "미국 장기국채", "group": "bond"},
+    "GLD": {"name": "금", "group": "real"},
+    "VNQ": {"name": "미국 리츠(부동산)", "group": "real"},
+    "BIL": {"name": "미국 단기국채(현금 대용)", "group": "cash"}
+  },
+  "signal": {
+    "momentum_weeks": 52,
+    "momentum_skip_weeks": 4,
+    "trend_weeks": 40,
+    "vol_weeks": 26,
+    "rule": "위성 후보는 (1) 최근 4주를 뺀 1년 수익률이 현금보다 높고 (2) 가격이 40주 평균보다 위일 때만 담는다. 점수가 높은 순으로 고르고, 자리가 남으면 현금으로 둔다."
+  },
+  "models": {
+    "income": {
+      "name": "인컴 MP",
+      "core": {"AGG": 0.30, "LQD": 0.20, "SPY": 0.15, "EWY": 0.05},
+      "satellite_candidates": ["GLD", "VNQ", "TLT", "EEM", "EFA"],
+      "satellite_slots": 3,
+      "satellite_weight": 0.10,
+      "limits": {"max_core_item": 0.30, "max_satellite_item": 0.10, "max_lookthrough_name": 0.10,
+                 "max_tracking_error": 0.06, "max_volatility": 0.08,
+                 "halve_drawdown": 0.08, "stop_drawdown": 0.12, "core_floor": 0.60},
+      "benchmark": {"SPY": 0.30, "AGG": 0.70}
+    },
+    "growth": {
+      "name": "자산증식 MP",
+      "core": {"SPY": 0.30, "EFA": 0.10, "EWY": 0.05, "AGG": 0.15},
+      "satellite_candidates": ["GLD", "VNQ", "TLT", "EEM", "LQD"],
+      "satellite_slots": 4,
+      "satellite_weight": 0.10,
+      "limits": {"max_core_item": 0.30, "max_satellite_item": 0.10, "max_lookthrough_name": 0.10,
+                 "max_tracking_error": 0.06, "max_volatility": 0.15,
+                 "halve_drawdown": 0.16, "stop_drawdown": 0.25, "core_floor": 0.50},
+      "benchmark": {"SPY": 0.60, "AGG": 0.40}
+    }
+  },
+  "trading": {
+    "rebalance": "매월 첫 주말 종가로 판단하고 다음 거래일 시가에 체결한다. 위험 축소는 매주 확인한다.",
+    "band": 0.01,
+    "cost_per_side": 0.003,
+    "max_adv_share": 0.01,
+    "governor_step_up": 0.25
+  }
+}
