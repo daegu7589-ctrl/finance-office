@@ -16,6 +16,7 @@ from finance.engine import allocate, research, trade, views
 from finance.safety import ledger as L
 
 STALE_DAYS = 10  # 판단에 쓸 자료가 오늘보다 이만큼 넘게 오래되면 거부한다
+OPEN_GAP = 0.20   # 판단한 종가와 체결 시가가 이만큼 다르면 분할로 의심해 체결하지 않고 멈춘다
 SPLIT = 0.10  # 조정 가격과 실제 가격의 움직임이 이만큼 어긋나면 분할로 의심해 멈춘다
 
 
@@ -77,8 +78,8 @@ def fill_day(bar_date: str, after: str) -> str:
 def open_account(root: str, cash: float) -> L.Ledger:
     led = L.Ledger(root)
     if not led.replay():
-        led.append("open", {"mode": "paper", "currency": "USD", "cash": cash})
         _save(os.path.join(root, "broker.json"), {"cash": cash, "positions": {}})
+        led.append("open", {"mode": "paper", "currency": "USD", "cash": cash})
     return led
 
 
@@ -133,6 +134,11 @@ def settle(led, root, panel, cost) -> dict | None:
             _income(led, root, panel_until(panel, acc.pending["date"]), acc, broker)
             d, opens, _ = nxt[0]
             day = fill_day(d, acc.pending["date"])
+            i = panel.index(acc.pending["date"])
+            odd = [s for s in set(acc.positions) | {o["symbol"] for o in acc.pending["orders"]}
+                   if abs(opens[s] / panel.raw_close[s][i] - 1) > OPEN_GAP]
+            if odd:
+                raise ValueError(f"{odd} {d}: 시가가 크게 다르다. 분할인지 사람이 확인해야 한다")
             got = broker.execute(acc.pending["orders"], opens, whole=True)
             back = acc.pending["registered_at"][:10] >= day
             _save(os.path.join(root, "broker.json"), {"cash": broker.cash, "positions": broker.positions})
@@ -156,6 +162,16 @@ def panel_until(panel, d):
                    raw_open=cut(panel.raw_open), adv=cut(panel.adv), dividends=cut(panel.dividends), pending=None)
 
 
+def _usable(panel, now):
+    if panel.checks["verdict"] == "BLOCKING":
+        raise trade.OrderBlocked("자료 점검이 BLOCKING이다")
+    age = (now.date() - date.fromisoformat(panel.dates[-1])).days
+    if not 0 <= age <= STALE_DAYS:
+        raise trade.OrderBlocked(f"자료가 오래됐거나 앞선 날짜다: 기준일 {panel.dates[-1]}, 오늘 {now.date()}")
+    if panel.checks.get("proxies"):
+        raise trade.OrderBlocked(f"시세를 다른 상품으로 대신했다: {panel.checks['proxies']}")
+
+
 def cycle(root: str, panel, ips: dict, mp: str, *, cash: float, data_ref: str, lookthrough=None, mode="paper",
           now: datetime | None = None, ips_approval: str = "") -> dict:
     """한 회차. 같은 주를 두 번 판단하지 않는다. 오류가 나면 스스로 정지한다.
@@ -166,10 +182,8 @@ def cycle(root: str, panel, ips: dict, mp: str, *, cash: float, data_ref: str, l
     led = open_account(root, cash)
     if led.is_halted():
         raise L.Halted("정지 상태다. 재개는 Jay 승인이 필요하다")
-    if panel.dates and (now.date() - date.fromisoformat(panel.dates[-1])).days > STALE_DAYS:
-        raise trade.OrderBlocked(f"자료가 오래됐다: 기준일 {panel.dates[-1]}, 오늘 {now.date()}")
-    if panel.checks.get("proxies"):
-        raise trade.OrderBlocked(f"시세를 다른 상품으로 대신했다: {panel.checks['proxies']}")
+    if panel.dates:
+        _usable(panel, now)
     mark, known = fingerprint(ips), Account(led.replay()).ips
     if known and known != mark:
         if not ips_approval.strip():
@@ -206,9 +220,9 @@ def cycle(root: str, panel, ips: dict, mp: str, *, cash: float, data_ref: str, l
         passed = trade.pre_trade(orders, acc.positions, acc.cash, adv={s: panel.adv[s][t] for s in panel.adv},
                                  max_adv_share=tr["max_adv_share"], allowed=ips["universe"], cost=tr["cost_per_side"],
                                  seen_ids=acc.order_ids, halted=led.is_halted(), mode=mode,
-                                 checks_verdict=panel.checks["verdict"])
+                                 checks_verdict=panel.checks["verdict"], stop_sale=d["state"]["halted"])
         # 판단과 주문을 한 기록으로 남긴다. 나눠 쓰면 그 사이에 멈췄을 때 팔아야 할 주문이 사라진다
-        led.append("decision", dict(d, ips=mark, orders=orders, passed=passed, registered_at=now.isoformat()))
+        led.append("decision", dict(d, ips=mark, lookthrough=fingerprint(lookthrough), orders=orders, passed=passed, registered_at=now.isoformat()))
         settle(led, root, panel, tr["cost_per_side"])
         return {"status": "done", "date": day, "decision": d, "orders": orders}
     except L.Halted:
@@ -218,11 +232,16 @@ def cycle(root: str, panel, ips: dict, mp: str, *, cash: float, data_ref: str, l
         raise
 
 
-def resume(root: str, approval_ref: str, panel):
-    """Jay의 승인 기록 위치를 적어야만 다시 켠다. 위험 자산은 0에서 단계적으로 늘린다."""
+def resume(root: str, approval_ref: str, panel, now: datetime | None = None):
+    """Jay의 승인 기록 위치를 적어야만 다시 켠다. 위험 자산은 0에서 단계적으로 늘린다.
+    모의 증권사 파일은 장부에 맞춘다. 체결 도중 멈췄으면 그 체결은 장부에 없으므로 다음 회차에 다시 한다."""
+    if not panel.dates:
+        raise trade.OrderBlocked("자료 점검이 BLOCKING이다")
+    _usable(panel, now or datetime.now(timezone.utc))
     led = L.Ledger(root)
-    led.resume(approval_ref)
     acc = Account(led.replay())
+    led.resume(approval_ref)
+    _save(os.path.join(root, "broker.json"), {"cash": acc.cash, "positions": acc.positions})
     if acc.state["halted"]:
         nav = trade.value(acc.positions, acc.cash, {s: v[-1] for s, v in panel.raw_close.items()})
         led.append("resume", {"approval_ref": approval_ref, "state": allocate.resume(acc.state, nav, approval_ref)})

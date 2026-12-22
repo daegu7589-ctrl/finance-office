@@ -10,13 +10,13 @@ IPS = json.load(open(os.path.join(os.path.dirname(__file__), "..", "ips", "ips_v
 SYMS = list(IPS["universe"])
 
 
-def raw(weeks=140, seed=1, drift=0.001, vol=0.012, end_partial=False):
+def raw(weeks=140, seed=1, drift=0.001, vol=0.012, end_partial=False, extra=()):
     """가짜 주간 시세. 금요일 날짜, 분기마다 분배금."""
     rng, out = random.Random(seed), {}
     days = [(date(2020, 1, 3) + timedelta(weeks=i)).isoformat() for i in range(weeks)]
     if end_partial:
         days[-1] = (date.fromisoformat(days[-2]) + timedelta(days=3)).isoformat()
-    for s in SYMS:
+    for s in SYMS + list(extra):
         v = 0.0002 if s == "BIL" else vol
         px, rows, adj = 100.0, [], 1.0
         for i, d in enumerate(days):
@@ -153,6 +153,10 @@ class TestTrade(unittest.TestCase):
             with self.assertRaises(trade.OrderBlocked, msg=str((orders, extra))):
                 trade.pre_trade(orders, {}, 1000.0, **dict(self.KW, **extra))
         trade.pre_trade([self.order()], {}, 1000.0, **self.KW)
+        big = [self.order(side="sell", qty=1e6)]
+        with self.assertRaises(trade.OrderBlocked):
+            trade.pre_trade(big, {"SPY": 1e6}, 0.0, **self.KW)
+        trade.pre_trade(big, {"SPY": 1e6}, 0.0, stop_sale=True, **self.KW)
 
     def test_never_borrows_when_open_gaps_up(self):
         o = trade.plan({}, 1000.0, {"SPY": .5, "AGG": .5}, self.PX, band=.01, cost=.003, whole=False, key="k")
@@ -238,8 +242,11 @@ class TestPaper(unittest.TestCase):
             acc = paper.Account(ledger.Ledger(r).replay())
             self.assertEqual(set(acc.positions), {"BIL"})
             with self.assertRaises(ledger.LedgerError):
-                paper.resume(r, "", paper.panel_until(q, q.dates[103]))
-            paper.resume(r, "approval-1", paper.panel_until(q, q.dates[103]))
+                paper.resume(r, "", paper.panel_until(q, q.dates[103]), after(paper.panel_until(q, q.dates[103])))
+            with self.assertRaises(trade.OrderBlocked):   # 오래된 자료로 재개
+                paper.resume(r, "approval-1", paper.panel_until(q, q.dates[90]), after(q))
+            self.assertTrue(ledger.Ledger(r).is_halted())
+            paper.resume(r, "approval-1", paper.panel_until(q, q.dates[103]), after(paper.panel_until(q, q.dates[103])))
             self.assertEqual(self.cycle(r, paper.panel_until(q, q.dates[104]))["status"], "done")
 
 
@@ -290,6 +297,60 @@ class TestPaper(unittest.TestCase):
             os.remove(os.path.join(r, "control.json"))
             with self.assertRaises(ledger.Halted):
                 self.cycle(r, p)
+
+
+    def test_broker_and_ledger_can_be_repaired_after_a_crash(self):
+        p = data.build(raw(end_partial=True))
+        with tempfile.TemporaryDirectory() as r:
+            real = ledger.Ledger.append
+
+            def dies(led, kind, payload):
+                if kind == "fills":
+                    raise KeyboardInterrupt
+                return real(led, kind, payload)
+            with mock.patch.object(ledger.Ledger, "append", dies), self.assertRaises(KeyboardInterrupt):
+                self.cycle(r, p)
+            with self.assertRaises(ledger.Halted):
+                self.cycle(r, p)
+            paper.resume(r, "a", p, after(p))
+            self.cycle(r, p)
+            fills = [x for x in ledger.Ledger(r).replay() if x["kind"] == "fills"]
+            self.assertEqual(len(fills), 1)
+            self.assertAlmostEqual(paper._load(r)["cash"], fills[0]["payload"]["cash"])
+
+    def test_missing_last_record_is_noticed(self):
+        p = data.build(raw(end_partial=True))
+        with tempfile.TemporaryDirectory() as r:
+            self.cycle(r, p)
+            d = os.path.join(r, "records")
+            os.remove(os.path.join(d, sorted(os.listdir(d))[-1]))
+            with self.assertRaises(ledger.LedgerError):
+                self.cycle(r, p)
+
+    def test_split_in_the_fill_week_is_not_traded(self):
+        p = data.build(raw(end_partial=True))
+        p.pending["open"]["SPY"] /= 2
+        with tempfile.TemporaryDirectory() as r:
+            with self.assertRaises(ValueError):
+                self.cycle(r, p)
+            self.assertEqual(paper._load(r)["positions"], {})
+
+    def test_future_dated_prices_are_refused(self):
+        p = data.build(raw())
+        with tempfile.TemporaryDirectory() as r, self.assertRaises(trade.OrderBlocked):
+            self.cycle(r, p, now=after(p, -7))
+
+    def test_every_product_has_a_lookthrough_row_or_fits_the_cap(self):
+        """표에 없는 상품은 종목 하나로 보여 10%로 깎인다. 백테스트와 다른 비중이 나오지 않는지 본다."""
+        base = os.path.join(os.path.dirname(__file__), "..", "ips")
+        with open(os.path.join(base, "lookthrough_20261218.json"), encoding="utf-8") as f:
+            table = json.load(f)["table"]
+        for ips in [IPS] + TestSecondEdition.V2:
+            p = data.build(raw(extra=[s for s in ips["universe"] if s not in SYMS]))
+            for mp in ips["models"]:
+                a, b = [allocate.decide(p, 100, ips, mp, allocate.new_state(), 1.0, rebalance=True, lookthrough=t)["target"]
+                        for t in (None, table)]
+                self.assertEqual(a, b, (ips["version"], mp))
 
 
 class TestCommand(unittest.TestCase):

@@ -36,6 +36,7 @@ class Ledger:
         self.dir = os.path.join(root, "records")
         os.makedirs(self.dir, exist_ok=True)
         self.control = os.path.join(root, "control.json")
+        self.head = os.path.join(root, "head.json")   # 마지막 기록의 번호와 해시. 끝 기록이 지워진 것을 잡는다
         if not self._files() and not os.path.exists(self.control):
             with open(self.control, "w", encoding="utf-8") as f:
                 json.dump({"halted": False}, f)
@@ -61,6 +62,13 @@ class Ledger:
                        "at": datetime.now(timezone.utc).isoformat()}, f, ensure_ascii=False)
 
     # ---- 기록 ----
+    @staticmethod
+    def _write(path, obj):
+        """다 쓴 뒤 이름을 바꾼다. 쓰다가 멈춰도 반쪽 파일이 남지 않는다."""
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, sort_keys=True)
+        os.replace(path + ".tmp", path)
+
     def _files(self):
         return sorted(n for n in os.listdir(self.dir) if n.endswith(".json"))
 
@@ -76,6 +84,11 @@ class Ledger:
                 raise LedgerError(f"chain broken at {name}")
             prev = rec["hash"]
             out.append(rec)
+        if os.path.exists(self.head):
+            with open(self.head, encoding="utf-8") as f:
+                h = json.load(f)
+            if len(out) <= h["seq"] or out[h["seq"]]["hash"] != h["hash"]:
+                raise LedgerError("records missing at the end")
         return out
 
     def append(self, kind: str, payload: dict) -> dict:
@@ -88,8 +101,10 @@ class Ledger:
                 "at": datetime.now(timezone.utc).isoformat()}
         rec = dict(body, hash=_hash(body))
         path = os.path.join(self.dir, f"{len(chain):08d}.json")
-        with open(path, "x", encoding="utf-8") as f:   # 덮어쓰기 금지
-            json.dump(rec, f, ensure_ascii=False, sort_keys=True)
+        if os.path.exists(path):   # 덮어쓰기 금지
+            raise LedgerError(f"record exists: {path}")
+        self._write(path, rec)
+        self._write(self.head, {"seq": rec["seq"], "hash": rec["hash"]})
         return rec
 
 

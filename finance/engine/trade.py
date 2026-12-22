@@ -48,8 +48,10 @@ def plan(positions: dict, cash: float, target: dict, prices: dict, *, band: floa
 
 
 def pre_trade(orders: list[dict], positions: dict, cash: float, *, adv: dict, max_adv_share: float, allowed,
-              cost: float, seen_ids=(), halted: bool = False, mode: str = "paper", checks_verdict: str = "CLEAN"):
-    """하나라도 걸리면 주문 전체를 막는다. 통과한 검사 이름을 돌려준다."""
+              cost: float, seen_ids=(), halted: bool = False, mode: str = "paper", checks_verdict: str = "CLEAN",
+              stop_sale: bool = False):
+    """stop_sale: 정지선에 닿아 파는 중이면 파는 주문에는 거래대금 비율을 묻지 않는다(못 팔고 멈추는 것이 더 위험하다).
+    하나라도 걸리면 주문 전체를 막는다. 통과한 검사 이름을 돌려준다."""
     if mode != "paper":
         raise OrderBlocked("실제 주문은 이 판에서 막혀 있다(D-042: 규제 문 R1·R3, 증권사 연결 전)")
     if halted:
@@ -68,7 +70,7 @@ def pre_trade(orders: list[dict], positions: dict, cash: float, *, adv: dict, ma
             raise OrderBlocked(f"{s}: 주문 형식이 틀렸다")
         if o["side"] == "sell" and o["qty"] > positions.get(s, 0.0) + 1e-9:
             raise OrderBlocked(f"{s}: 가진 것보다 많이 판다(공매도 금지)")
-        if amount > max_adv_share * adv[s]:
+        if amount > max_adv_share * adv[s] and not (stop_sale and o["side"] == "sell"):
             raise OrderBlocked(f"{s}: 하루 평균 거래대금의 {max_adv_share:.0%}를 넘는다")
         room += amount * (1 - cost) if o["side"] == "sell" else -amount * (1 + cost)
     if room < -1e-6 * max(1.0, cash):
