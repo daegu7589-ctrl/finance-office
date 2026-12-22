@@ -36,11 +36,14 @@ class Ledger:
         self.dir = os.path.join(root, "records")
         os.makedirs(self.dir, exist_ok=True)
         self.control = os.path.join(root, "control.json")
+        if not self._files() and not os.path.exists(self.control):
+            with open(self.control, "w", encoding="utf-8") as f:
+                json.dump({"halted": False}, f)
 
     # ---- 정지 스위치 ----
     def is_halted(self) -> bool:
         if not os.path.exists(self.control):
-            return False
+            return True   # 기록은 있는데 스위치 파일이 사라졌으면 정지로 본다
         with open(self.control, encoding="utf-8") as f:
             return bool(json.load(f).get("halted"))
 

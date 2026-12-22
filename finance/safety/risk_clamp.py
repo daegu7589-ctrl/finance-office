@@ -9,6 +9,7 @@ Jay 결정(2026-12-20): 정지선은 전량 현금, 낙폭선 유지, AQR식 점
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from math import isfinite
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,14 @@ class Limits:
         if self.halve_drawdown is not None and self.stop_drawdown is not None:
             if not self.halve_drawdown < self.stop_drawdown:
                 raise ValueError("halve_drawdown must be below stop_drawdown")
+
+
+def _check_drawdown(drawdown: float) -> float:
+    """낙폭은 0~1의 양수다(12% 하락이면 0.12). 부호나 단위가 틀리면 축소선·정지선이 조용히 빠지므로 거부한다."""
+    d = float(drawdown)
+    if not isfinite(d) or not 0.0 <= d <= 1.0:
+        raise ValueError(f"drawdown must be a positive fraction in [0, 1], got {drawdown!r}")
+    return d
 
 
 def _to_cash(w, cid, amt):
@@ -78,6 +87,7 @@ def governor(prev: dict | None, limits: Limits, *, drawdown: float = 0.0, vol: f
     - 늘릴 때: 한 번에 step_up(E0, 0.25)씩만 올린다. 변동성이 한도 이하이고 낙폭이 절반 축소선 위일 때만.
     - 정지 중이면 0. Jay가 재개하면 0에서 단계적으로 다시 올라간다.
     반환: {"book": 위험 자산 전체 배율, "satellite": 위성 배율}"""
+    drawdown = _check_drawdown(drawdown)
     prev = prev or {"book": 1.0, "satellite": 1.0}
     if halted:
         return {"book": 0.0, "satellite": 0.0}
@@ -96,11 +106,17 @@ def governor(prev: dict | None, limits: Limits, *, drawdown: float = 0.0, vol: f
 
 def apply(weights: dict, meta: dict, limits: Limits, *, drawdown: float = 0.0,
           te: float | None = None, vol: float | None = None,
-          lookthrough: dict | None = None, gov: dict | None = None) -> dict:
+          lookthrough: dict | None = None, gov: dict | None = None,
+          require_lookthrough: bool = False) -> dict:
     """weights: {id: 비중}. meta: {id: {"role": "core"|"satellite", "group": 이름}}.
     te·vol은 결정적 모형이 계산해 넘긴 위성 추적오차·포트폴리오 변동성.
-    lookthrough: {상품: {종목: 비중}}. gov: governor()의 결과. 주면 변동성·절반 축소 단계 대신 그 배율을 쓴다.
+    lookthrough: {상품: {종목: 비중}}. 한도가 켜져 있는데 표가 없으면 경보를 올린다.
+    require_lookthrough=True면 경보 대신 거부한다(실제 돈이 걸린 경로에서 쓴다). gov: governor()의 결과. 주면 변동성·절반 축소 단계 대신 그 배율을 쓴다.
     반환: {"weights", "events", "alerts", "halted"}"""
+    drawdown = _check_drawdown(drawdown)
+    unchecked = limits.max_lookthrough_name is not None and not lookthrough
+    if unchecked and require_lookthrough:
+        raise ValueError("look-through table is required to check max_lookthrough_name")
     w = {k: float(v) for k, v in weights.items()}
     if any(v < 0 for v in w.values()):
         raise ValueError("long-only: negative weight")
@@ -116,6 +132,8 @@ def apply(weights: dict, meta: dict, limits: Limits, *, drawdown: float = 0.0,
         ev("stop_drawdown", None, drawdown, limits.stop_drawdown)
         return {"weights": {cid: round(risky + w.get(cid, 0.0), 10)}, "events": events,
                 "alerts": ["정지선 도달: 투자위원회 긴급 안건, 재개는 Jay"], "halted": True}
+    if unchecked:
+        alerts.append("투시 종목 한도 미검사: ETF 구성 종목 표가 없음")
     # 1 상품당 상한
     for k in list(w):
         if k == cid:
