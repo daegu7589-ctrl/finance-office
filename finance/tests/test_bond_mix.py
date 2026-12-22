@@ -48,6 +48,26 @@ class BondMix(unittest.TestCase):
         with self.assertRaises(ValueError):
             B.duration({"base_rate": 0, "slope": 0, "inflation": 0}, R, 2)
 
+    def test_split_hits_every_allowed_duration(self):
+        e = R["bond_etfs"]
+        d = {x["id"]: x["duration"] for x in [*e["core"], e["long"], e["short"]]}
+        for total in (0.45, 0.50, 0.55):
+            for t in (2.0, 2.33, 2.67, 3.0, 3.33, 3.67, 4.0):
+                s = B.bond_split(total, t, R)
+                self.assertAlmostEqual(sum(s.values()), total)
+                self.assertLess(abs(sum(w * d[i] for i, w in s.items()) / total - t), 0.1)
+        with self.assertRaises(ValueError):
+            B.bond_split(0.5, 9.0, R)
+
+    def test_summary_counts_cash_not_yield(self):
+        c = [{"id": "A", "yld": 6.0, "pay": [[4, 1.0, 1]]}]
+        r = B.summary({"A": 1.0}, c, 0.5, 3.0, R)
+        self.assertEqual(r["weights"], {"A": 0.5, "148070": 0.04, "0119H0": 0.15, "0281M0": 0.31})
+        self.assertAlmostEqual(r["cash_by_month"][3], 3.0)
+        self.assertLess(r["cash_pct"], r["yield_pct"])
+        with self.assertRaises(ValueError):
+            B.summary({"A": 0.9}, c, 0.5, 3.0, R)
+
 
 if __name__ == "__main__":
     unittest.main()

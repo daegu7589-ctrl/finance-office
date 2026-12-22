@@ -1,10 +1,78 @@
 {
-  "version": "v4-income-mix-1",
+  "version": "v4-income-mix-2",
   "date": "2026-12-22",
-  "status": "모든 수치는 E0. 본인 계좌 시험용 제안이며 고객 자산에는 쓰지 않는다. 주식 부분은 ips_v3_income.json(v3-income-5)을 그대로 쓴다. 듀레이션 문턱은 과거 시험을 돌리기 전에 정했고 결과를 본 뒤 바꾸지 않았다. 채권 비중 문턱은 시험하지 못했다.",
-  "target": {"spread_pp": 1.5, "basis": "세금을 떼기 전. 기준금리 + 1.5%p"},
-  "bond_weight": {"base": 0.50, "band": 0.05, "gap_wide_pp": 2.0, "gap_narrow_pp": 1.0},
-  "duration": {"base": 3.0, "band": 1.0, "base_rate_months": 6, "slope_steep_pp": 1.0, "slope_flat_pp": 0.3, "cpi_months": 3, "cpi_change_pp": 0.3},
-  "views": {"weight": 0.0, "max_shift_years": 0.5, "min_scored": 30},
-  "bonds": "원화 채권만. 신용등급 AA- 이상 회사채를 만기가 다른 ETF로 나누어 담고, 듀레이션을 늘릴 때는 국고채 10년 ETF, 줄일 때는 만기가 짧은 채권 ETF를 쓴다"
+  "status": "모든 수치는 E0. 본인 계좌 시험용 제안이며 고객 자산에는 쓰지 않는다. 주식 부분은 ips_v3_income.json(v3-income-5)을 그대로 쓴다. 듀레이션 문턱은 과거 시험을 돌리기 전에 정했고 결과를 본 뒤 바꾸지 않았다. 채권 비중 문턱은 시험하지 못했다. 2번 고침(2026-12-22, 따로 검토받은 뒤): 채권을 어느 ETF에 얼마씩 담을지, 첫해의 뜻, 주식 규칙과의 관계를 적었다. 듀레이션과 비중의 문턱은 그대로다.",
+  "target": {
+    "spread_pp": 1.5,
+    "basis": "세금을 떼기 전. 기준금리 + 1.5%p"
+  },
+  "bond_weight": {
+    "base": 0.5,
+    "band": 0.05,
+    "gap_wide_pp": 2.0,
+    "gap_narrow_pp": 1.0
+  },
+  "duration": {
+    "base": 3.0,
+    "band": 1.0,
+    "base_rate_months": 6,
+    "slope_steep_pp": 1.0,
+    "slope_flat_pp": 0.3,
+    "cpi_months": 3,
+    "cpi_change_pp": 0.3
+  },
+  "views": {
+    "weight": 0.0,
+    "max_shift_years": 0.5,
+    "min_scored": 30
+  },
+  "bonds": "원화 채권 ETF만. 신용등급 AA- 이상 만기매칭 회사채를 core의 비율로 담고, 목표 듀레이션이 그보다 길면 long을, 짧으면 short를 섞는다. 비중은 전체의 1% 단위",
+  "bond_etfs": {
+    "note": "duration은 남은 만기로 어림한 값(E0)이고 yield_pct는 비용을 뺀 이자율, cash_pct는 최근 한 해 실제 분배금/가격. short의 cash_pct와 core 둘째의 cash_pct는 이력이 없거나 확인하지 못해 첫째와 같다고 둔 값",
+    "core": [
+      {
+        "id": "0119H0",
+        "name": "KODEX 28-12 회사채(AA-이상)액티브",
+        "share": 1,
+        "duration": 1.9,
+        "yield_pct": 4.09,
+        "cash_pct": 3.36,
+        "pay_month": 12
+      },
+      {
+        "id": "0281M0",
+        "name": "KODEX 29-12 회사채(AA-이상)액티브",
+        "share": 2,
+        "duration": 2.8,
+        "yield_pct": 4.09,
+        "cash_pct": 3.36,
+        "pay_month": 12
+      }
+    ],
+    "long": {
+      "id": "148070",
+      "name": "KIWOOM 국고채10년",
+      "duration": 8.2,
+      "yield_pct": 3.59,
+      "cash_pct": 3.37,
+      "pay_month": 1
+    },
+    "short": {
+      "id": "0007F0",
+      "name": "KODEX 27-12 회사채(AA-이상)액티브",
+      "duration": 0.95,
+      "yield_pct": 4.09,
+      "cash_pct": 3.36,
+      "pay_month": 12
+    }
+  },
+  "stock": {
+    "weights": "docs/results/20261222_income_stocks.json",
+    "min_yield_pct": 5.5,
+    "limits": "v3의 회사·업종·미국 한도는 주식 부분을 100으로 놓고 잰다. v3의 기준금리 + 2.0%p는 쓰지 않고 이 파일의 목표를 전체에 쓴다"
+  },
+  "cash": {
+    "year_1": "산 뒤 처음 맞는 1월 1일부터 12월 31일까지. 그해에 실제로 지급된 돈을 모은다",
+    "spend": "다음 해 1월부터 앞선 한 해에 지급된 돈의 12분의 1씩. 채권을 팔아 채우지 않는다"
+  }
 }

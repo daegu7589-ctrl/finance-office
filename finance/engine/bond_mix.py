@@ -54,3 +54,48 @@ def bond_weight(stock_yield, bond_yield, base_rate, rules) -> dict:
     b = round(b, 2)
     return {"bond": b, "stock": round(1 - b, 2), "yield_pct": round(y(b), 3), "target_pct": round(target, 3),
             "short_pp": round(max(0.0, target - y(b)), 3)}
+
+
+def bond_split(total: float, target: float, rules: dict) -> dict:
+    """채권 전체 비중(total)을 ETF별로 나눈다. 목표 듀레이션에 맞추고 전체의 1% 단위로 자른다."""
+    _finite(total=total, target=target)
+    e = rules["bond_etfs"]
+    core, parts = e["core"], sum(x["share"] for x in e["core"])
+    mid = sum(x["share"] * x["duration"] for x in core) / parts
+    side = e["long"] if target > mid else e["short"]
+    x = (target - mid) / (side["duration"] - mid)
+    if not 0 <= x <= 1:
+        raise ValueError("지금 ETF로는 맞출 수 없는 듀레이션입니다")
+    n = round(100 * total)
+    k = round(n * x)
+    out = {side["id"]: k} if k else {}
+    left = n - k
+    for i, c in enumerate(core):
+        m = left if i == len(core) - 1 else round((n - k) * c["share"] / parts)
+        out[c["id"]] = m
+        left -= m
+    return {i: v / 100 for i, v in out.items() if v}
+
+
+def summary(stock_weights: dict, cands: list, total_bond: float, target: float, rules: dict) -> dict:
+    """합친 구성의 이자율, 현금으로 들어오는 비율, 듀레이션, 1월~12월에 들어오는 현금(원금 100에 대해)."""
+    e = rules["bond_etfs"]
+    by = {x["id"]: x for x in [*e["core"], e["long"], e["short"]]}
+    split = bond_split(total_bond, target, rules)
+    rows = [(c, (1 - total_bond) * stock_weights[c["id"]]) for c in cands if stock_weights.get(c["id"])]
+    if abs(sum(w for _, w in rows) + sum(split.values()) - 1) > 1e-9:
+        raise ValueError("비중 합이 100%가 아닙니다")
+    month = [0.0] * 12
+    for c, w in rows:
+        for m, share, *_ in c["pay"]:
+            month[m - 1] += w * c["yld"] * share
+    stock = sum(w * c["yld"] for c, w in rows)
+    for i, w in split.items():
+        month[by[i]["pay_month"] - 1] += w * by[i]["cash_pct"]
+    return {
+        "weights": {**{c["id"]: round(w, 4) for c, w in rows}, **split},
+        "yield_pct": round(stock + sum(w * by[i]["yield_pct"] for i, w in split.items()), 3),
+        "cash_pct": round(sum(month), 3),
+        "duration": round(sum(w * by[i]["duration"] for i, w in split.items()) / total_bond, 2),
+        "cash_by_month": [round(x, 3) for x in month],
+    }
