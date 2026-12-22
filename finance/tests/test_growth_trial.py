@@ -815,13 +815,16 @@ class E13Lock(unittest.TestCase):
         good = dict(four, gates={"P1": True, "P2": True, "P3": None, "P4": False, "P5": True})
         path, side = self.out + "_checker", {"lock_sha256": panel.sha256(self.lock)}
 
-        def go(value, out, side=side):
+        def used():
+            return [n for n in os.listdir(os.path.dirname(self.lock)) if n.startswith("used_")]
+
+        def go(value, out, side=side, held=self.lock):
             self.put(path, value)
             self.put(path + ".side.json", side)
             args = [y for k in lock.KEYS for y in (f"--{k.replace('_', '-')}", self.files[k])]
             err = io.StringIO()
             with redirect_stderr(err), redirect_stdout(io.StringIO()):
-                code = cli.main(["run", *args, "--lock", self.lock, "--checker", path, "--out", out])
+                code = cli.main(["run", *args, "--lock", held, "--checker", path, "--out", out])
             return code, err.getvalue()
 
         with mock.patch.object(lock, "check", return_value={}), \
@@ -836,11 +839,18 @@ class E13Lock(unittest.TestCase):
                 self.assertIn("모자라다", err)
             self.assertIn("이 잠금으로", go(good, self.out, {"lock_sha256": "0"})[1])
             opened.assert_not_called()                     # 틀린 값은 실행을 쓰지 않는다
-            self.assertFalse(os.path.exists(self.lock + ".used"))
+            self.assertIn("폴더가 없다", go(good, os.path.join(self.out, "none", "x"))[1])
+            self.assertEqual(used(), [])
             self.assertEqual(go(good, self.out)[0], 0)
             code, err = go(good, self.out + "2")           # 이름을 바꿔도 다시 돌지 않는다
             self.assertEqual((code, opened.call_count), (2, 1))
             self.assertIn("이미 돌렸다", err)
+            copy_, link = self.lock + "_copy", self.lock + "_link"   # 잠금을 복사하거나 바로가기를 만들어도 막힌다
+            self.put(copy_, self.get(self.lock))
+            os.symlink(self.lock, link)
+            for held in (copy_, link):
+                self.assertIn("이미 돌렸다", go(good, self.out + "3", held=held)[1])
+            self.assertEqual((opened.call_count, len(used())), (1, 1))
 
     def test_command_stops_without_lock(self):
         args = [y for k in lock.KEYS for y in (f"--{k.replace('_', '-')}", self.files[k])]

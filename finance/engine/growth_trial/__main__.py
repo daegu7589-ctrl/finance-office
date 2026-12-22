@@ -71,6 +71,8 @@ def _run(x, files, a) -> int:
     lock.check(files, x.lock)   # 다른 것보다 잠금을 먼저 본다
     if not x.out:
         a.error("--out이 필요하다")
+    if not os.path.isdir(os.path.dirname(os.path.abspath(x.out))):
+        raise lock.Locked("결과를 둘 폴더가 없다")
     if any(os.path.exists(x.out + e) for e in (".json", ".md")):
         raise lock.Locked("결과 파일이 이미 있다. 한 번만 돌린다")
     if not x.checker:   # 한 번만 돌리므로 검증자의 값이 먼저 있어야 한다
@@ -83,8 +85,9 @@ def _run(x, files, a) -> int:
         check_checker(checker, json.load(f), panel.sha256(x.lock))   # 꼴이 틀린 값으로 한 번뿐인 실행을 쓰지 않는다
     with open(files["trials"], encoding="utf-8") as f:
         trials = json.load(f)["sharpes"]
-    try:   # 결과 이름이 아니라 잠금 파일에 묶는다. 이름을 바꿔도 다시 돌지 않는다
-        with open(x.lock + ".used", "x", encoding="utf-8") as f:
+    try:   # 결과나 잠금 파일의 이름이 아니라 잠금 내용에 묶는다. 이름을 바꾸거나 복사해도 다시 돌지 않는다
+        mark = os.path.join(os.path.dirname(os.path.realpath(files["rules_md"])), f"used_{panel.sha256(x.lock)}")
+        with open(mark, "x", encoding="utf-8") as f:
             f.write(panel.sha256(x.checker) + "\n")
     except FileExistsError as e:
         raise lock.Locked("이 잠금으로 이미 돌렸다. 한 번만 돌린다") from e
