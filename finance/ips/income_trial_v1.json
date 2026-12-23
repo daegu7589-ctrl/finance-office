@@ -1,0 +1,222 @@
+{
+ "version": "income-trial-1",
+ "date": "2026-12-22",
+ "status": "모든 수치는 E0. 돈이 없는 모의 매매 규칙이며 고객 자산에는 쓰지 않는다. 바꾸면 새 시험이다. 설계(ips_v5_income_mix.json)와 다른 점은 둘이다: 국채 직접 매수 대신 IBTJ, 0281M0 몫은 0119H0에 합침. 고른 과정과 한계는 docs/20261222_인컴_모의매매_규칙.md",
+ "candidates": "finance/ips/income_candidates_20261222_v2.json",
+ "target": {
+  "base_rate_pct": 3.25,
+  "spread_pp": 1.5,
+  "basis": "세금을 떼기 전. 전체 이자율이 기준금리 + 1.5%p 이상"
+ },
+ "portfolio": {
+  "max_name": 0.08,
+  "min_name": 0.02,
+  "max_income_share": 0.1,
+  "max_sector": 0.2,
+  "min_names": 16,
+  "country": {
+   "US": 0.8,
+   "KR": 0.1,
+   "FR": 0.1
+  },
+  "groups": [
+   {
+    "name": "상가·카지노 리츠",
+    "ids": [
+     "ADC",
+     "EPRT",
+     "FRT",
+     "NNN",
+     "O",
+     "REG",
+     "VICI"
+    ],
+    "max": 0.12
+   }
+  ]
+ },
+ "objective": "한도를 모두 지키는 구성 가운데 원화로 잰 흔들림이 가장 작은 것",
+ "stock_share": 0.5,
+ "currency_by_country": {
+  "FR": "USD"
+ },
+ "usd_bonds": [
+  {
+   "id": "IBDV",
+   "name": "iShares iBonds 2030-12 회사채",
+   "weight": 0.15,
+   "yield_pct": 5.47,
+   "cash_pct": 4.7,
+   "duration": 3.1,
+   "pay_months": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "tax_pct": 15,
+   "price_ccy": "USD",
+   "corporate": 1,
+   "bbb": 0.54
+  },
+  {
+   "id": "IBTJ",
+   "name": "iShares iBonds 2029-12 국채",
+   "weight": 0.1,
+   "yield_pct": 4.75,
+   "cash_pct": 3.9,
+   "duration": 2.75,
+   "pay_months": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12
+   ],
+   "tax_pct": 15,
+   "price_ccy": "USD",
+   "corporate": 0,
+   "bbb": 0,
+   "note": "이자율은 확인하지 못한 어림값"
+  }
+ ],
+ "krw_bonds": [
+  {
+   "id": "0119H0",
+   "name": "KODEX 28-12 회사채(AA-이상)액티브",
+   "weight": 0.25,
+   "yield_pct": 4.06,
+   "cash_pct": 3.36,
+   "duration": 1.9,
+   "pay_months": [
+    12
+   ],
+   "tax_pct": 15.4,
+   "price_ccy": "KRW",
+   "corporate": 1,
+   "bbb": 0
+  }
+ ],
+ "bond_rules": {
+  "ust_min_quote_pct": 4.75,
+  "ust_else": "IBTJ",
+  "max_corporate_share_of_bonds": 0.8,
+  "max_bbb_of_total": 0.09,
+  "duration": [
+   2.0,
+   4.0
+  ],
+  "review": "2027-06부터 반년마다. 남은 만기가 2.2년 아래면 28-12를 더 긴 만기로 옮긴다"
+ },
+ "limits": {
+  "us_min": 0.6,
+  "target_pct": 4.75,
+  "usd_bonds": [
+   0.2,
+   0.3
+  ],
+  "krw_bonds": [
+   0.2,
+   0.3
+  ],
+  "stock_country": {
+   "US": [
+    0.36,
+    0.44
+   ],
+   "KR": [
+    0.03,
+    0.06
+   ],
+   "FR": [
+    0.03,
+    0.07
+   ]
+  }
+ },
+ "opinions": [
+  {
+   "id": "VICI",
+   "max_total": 0.01,
+   "until": "2027-03-31"
+  }
+ ],
+ "stop_buy": [
+  {
+   "id": "MO",
+   "why": "2026-12-24까지 인수 제안 여부가 정해진다. 사람이 다시 정할 때까지 사지 않는다"
+  }
+ ],
+ "views": {
+  "weight": 0.0,
+  "note": "AI 의견은 기록하고 채점만 한다"
+ },
+ "cash": {
+  "year_1": "2027년 1월 1일부터 12월 31일까지 실제로 지급된 돈을 모은다",
+  "spend": "2028년 1월부터 앞선 한 해에 받은 세후 돈의 12분의 1씩"
+ },
+ "trial": "INCOME-2026-001",
+ "stock_weights": {
+  "030000": 0.07,
+  "030200": 0.03,
+  "BMY": 0.08,
+  "BOH": 0.02,
+  "CVS": 0.02,
+  "CVX": 0.04,
+  "FIBK": 0.08,
+  "HPQ": 0.04,
+  "HRB": 0.03,
+  "HSY": 0.04,
+  "LTC": 0.02,
+  "MAA": 0.06,
+  "MDLZ": 0.04,
+  "NNN": 0.06,
+  "O": 0.04,
+  "PAYX": 0.03,
+  "PRU": 0.02,
+  "SNY": 0.06,
+  "TROW": 0.08,
+  "TTE": 0.04,
+  "VICI": 0.02,
+  "VZ": 0.08
+ },
+ "start": {
+  "decided": "2026-12-22",
+  "price_date": "2026-12-22",
+  "price": "그날의 정규장 종가(배당 조정 전). 한국거래소 15:30 KST, 미국은 12-23 06:00 KST에 끝나는 장",
+  "fx": "야후 KRW=X의 2026-12-22 일간 종가. 이 막대가 12-23 09:00 KST에 끝나므로 그 뒤에 적는다",
+  "record_from": "2026-12-23 09:05",
+  "record_by": "2026-12-24 22:00",
+  "book": "income-2026-001.jsonl",
+  "rounding": 0.005,
+  "amount_krw": 100000000,
+  "min_yield_pct": 4.7,
+  "min_usdkrw": 1141,
+  "max_move": 0.15,
+  "max_fx_move": 0.05,
+  "if_failed": "사지 않고 까닭을 .attempts에 적는다. 같은 규칙으로 날짜만 옮길 수 없고 새 잠금을 만든다"
+ },
+ "costs": {
+  "trade": {
+   "USD": 0.0025,
+   "KRW": 0.00015
+  },
+  "fx": {
+   "USD": 0.002
+  },
+  "note": "가정. 증권사 수수료를 확인하지 못함"
+ }
+}

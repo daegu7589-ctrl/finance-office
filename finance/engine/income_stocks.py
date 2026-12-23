@@ -17,8 +17,10 @@ import sys
 
 
 def target_yield(rules):
-    """목표 배당률. 기준금리 + 2%p가 더 높아지면 그 값을 쓴다."""
+    """목표 배당률. 기준금리 + 2%p가 더 높아지면 그 값을 쓴다. 채권과 섞는 판은 주식 하한을 바로 적는다."""
     t = rules["target"]
+    if "stock_min_yield_pct" in t:
+        return t["stock_min_yield_pct"]
     return max(t["min_yield_pct"], t["base_rate_pct"] + t["spread_pp"])
 
 
@@ -52,19 +54,42 @@ def portfolio_yield(weights, cands):
 
 def after_tax(weights, cands):
     rate = {"KR": 0.154, "US": 0.15}
-    return sum(weights.get(c["id"], 0) * c["yld"] * (1 - rate[c["country"]]) for c in cands)
+    return sum(weights.get(c["id"], 0) * c["yld"] * (1 - c.get("after_tax_rate", rate.get(c["country"], 1)))
+               for c in cands)
 
 
 def limit(c, rules):
-    """담기 규칙이 정한 회사별 최대 비중. 없으면 한 회사 한도."""
-    return min(c.get("limit", 1.0), rules["portfolio"]["max_name"])
+    """담기 규칙과 사람 의견 가운데 작은 쪽. 없으면 한 회사 한도."""
+    return min(c.get("limit", 1.0), c.get("opinion_limit", 1.0), rules["portfolio"]["max_name"])
+
+
+def over_limits(sizes, cands, p, whole):
+    """업종·묶음·나라 몫이 한도에서 벗어난 만큼. sizes는 cands 순서의 비중이고 whole이 100%다.
+
+    답은 [(이름, 벗어난 크기)]. 나라 몫(country)과 묶음(groups), 업종별 한도(max_by_sector)는 규칙에 있을 때만 본다."""
+    sector, country = {}, {}
+    for c, k in zip(cands, sizes):
+        if k:
+            sector[c["sector"]] = sector.get(c["sector"], 0) + k
+            country[c["country"]] = country.get(c["country"], 0) + k
+    own = p.get("max_by_sector", {})
+    out = [(f"{s} 업종 한도 넘음", k - whole * min(p["max_sector"], own.get(s, 1))) for s, k in sector.items()]
+    if "country" in p:
+        out += [(f"{a} 몫이 다름", abs(country.get(a, 0) - whole * p["country"].get(a, 0)))
+                for a in sorted(set(country) | set(p["country"]))]
+    else:
+        out.append(("미국 한도 넘음", country.get("US", 0) - whole * p["max_us"]))
+    for g in p.get("groups", []):
+        out.append((f"{g['name']} 한도 넘음",
+                    sum(k for c, k in zip(cands, sizes) if c["id"] in g["ids"]) - whole * g["max"]))
+    return [(name, x) for name, x in out if x > 1e-9 * whole]
 
 
 def violations(weights, cands, rules):
     p, bad = rules["portfolio"], []
     if abs(sum(weights.values()) - 1) > 1e-9:
         bad.append("비중 합이 100%가 아님")
-    sector, us, y = {}, 0.0, portfolio_yield(weights, cands)
+    y = portfolio_yield(weights, cands)
     for c in cands:
         w = weights.get(c["id"], 0)
         if not w:
@@ -75,11 +100,7 @@ def violations(weights, cands, rules):
             bad.append(f"{c['id']} 최소 비중에 못 미침")
         if w * c["yld"] > p["max_income_share"] * y + 1e-9:
             bad.append(f"{c['id']} 배당 몫 한도 넘음")
-        sector[c["sector"]] = sector.get(c["sector"], 0) + w
-        us += w if c["country"] == "US" else 0
-    bad += [f"{s} 업종 한도 넘음" for s, w in sector.items() if w > p["max_sector"] + 1e-9]
-    if us > p["max_us"] + 1e-9:
-        bad.append("미국 한도 넘음")
+    bad += [name for name, _ in over_limits([weights.get(c["id"], 0) for c in cands], cands, p, 1)]
     if sum(1 for w in weights.values() if w) < p["min_names"]:
         bad.append("회사 수 부족")
     if y < target_yield(rules) - 1e-9:
@@ -98,18 +119,14 @@ def _score(n, cands, rules, cov):
     p, pen = rules["portfolio"], 0.0
     y = sum(k * c["yld"] for k, c in zip(n, cands)) / 100
     pen += 1000 * max(0.0, target_yield(rules) - y)
-    sector, us = {}, 0
     for c, k in zip(cands, n):
         if not k:
             continue
-        sector[c["sector"]] = sector.get(c["sector"], 0) + k
-        us += k if c["country"] == "US" else 0
         if k < round(100 * p["min_name"]):
             pen += 5
         pen += 100 * max(0, k - round(100 * limit(c, rules)))
         pen += 1000 * max(0.0, k * c["yld"] / 100 - p["max_income_share"] * y)
-    pen += 100 * sum(max(0, s - round(100 * p["max_sector"])) for s in sector.values())
-    pen += 100 * max(0, us - round(100 * p["max_us"]))
+    pen += 100 * sum(x for _, x in over_limits(n, cands, p, 100))
     pen += 100 * max(0, p["min_names"] - sum(1 for k in n if k))
     return pen + 100 * math.sqrt(max(0.0, variance(n, cov)))
 
@@ -120,7 +137,7 @@ def build(cands, rules, cov, tries=6, steps=12000):
     두 회사 사이로 비중을 옮겨 보며 찾는다. 나빠지는 이동도 처음에는 조금 받아들여 한곳에 갇히는 것을
     막고, 마지막에는 나아지는 이동만 받는다. 난수 씨앗이 고정이라 답은 늘 같다."""
     check_candidates(cands)
-    cands = sorted(cands, key=lambda c: c["id"])
+    cands = sorted((c for c in cands if limit(c, rules) > 0), key=lambda c: c["id"])
     ids = [c["id"] for c in cands]
     m = [[cov[a, b] for b in ids] for a in ids]
     top, top_n = None, None
