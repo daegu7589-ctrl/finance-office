@@ -22,6 +22,10 @@ def _quarter(d: str) -> tuple:
     return d[:4], (int(d[5:7]) - 1) // 3
 
 
+def _week(d: str) -> tuple:
+    return tuple(date.fromisoformat(d).isocalendar())[:2]
+
+
 def _bar(panel, i):
     return {"date": panel.dates[i], **{k: {s: m[s][i] for s in m} for k, m in
             (("open", panel.raw_open), ("close", panel.raw_close), ("dividend", panel.dividends))}}
@@ -61,9 +65,11 @@ def update(root: str, panel, rules: dict) -> int:
     last = _raw(recs)[-1]
     kept = {r["payload"]["date"] for r in recs if r["kind"] == "keep"}
     splits = {(r["payload"]["symbol"], r["payload"]["date"]): r["payload"]["ratio"] for r in recs if r["kind"] == "split"}
-    if last["date"] not in panel.dates:
+    # 시세 제공자는 금요일이 휴장인 주의 날짜를 나중에 마지막 거래일로 바꾼다(2026-12-25가 2026-12-24로). 같은 주로 찾고 가격은 아래에서 대조한다
+    same = [i for i, d in enumerate(panel.dates) if _week(d) == _week(last["date"])]
+    if len(same) != 1:
         raise OrderBlocked(f"{last['date']} 자료가 없어 앞 기록과 이을 수 없다")
-    n = panel.index(last["date"])
+    n = same[0]
     if last["date"] not in kept and any(abs(panel.raw_close[s][n] / last["close"][s] - 1) > 1e-6 for s in last["close"]):
         led.halt(f"{last['date']} 가격이 장부와 다르다")
         raise L.Halted("이미 적은 가격이 바뀌었다. 사람이 확인해야 한다")

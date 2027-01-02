@@ -126,6 +126,18 @@ class TestOverlay(unittest.TestCase):
             overlay.keep(t, "2027-01-08", "시험 승인")
             self.assertEqual(overlay.update(t, p, O), 1)
 
+    def test_holiday_friday_label_moved_to_last_trading_day(self):
+        with tempfile.TemporaryDirectory() as t:
+            overlay.start(t, panel(), O, SAT)
+            p = panel(7, "2027-01-15"); p.dates[5] = "2027-01-07"
+            self.assertEqual(overlay.update(t, p, O), 1)
+            self.assertEqual(overlay.update(t, p, O), 0)
+        with tempfile.TemporaryDirectory() as t:   # 가격까지 다르면 그대로 멈춘다
+            overlay.start(t, panel(), O, SAT)
+            p = panel(7, "2027-01-15"); p.dates[5] = "2027-01-07"; p.raw_close["AGG"][5] = 99.0
+            with self.assertRaises(ledger.Halted):
+                overlay.update(t, p, O)
+
     def test_missing_dividend_halts(self):
         with tempfile.TemporaryDirectory() as t:
             overlay.start(t, panel(), O, SAT)
